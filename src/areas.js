@@ -202,6 +202,17 @@ export function drawBuses(ctx, pkg, unit, selected = null) {
   }
   ctx.restore();
 }
+// The flag whose letter is under a point, if any (as drawn last). A click on a letter picks that
+// flag's own wire, not the flags' area around it (the user: the area took every click).
+export function flagHit(areas, x, y) {
+  for (const a of areas) for (const f of a.flags ?? []) {
+    if (!f.hit) continue;
+    const [x0, y0, x1, y1] = f.hit;
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return f;
+  }
+  return null;
+}
+
 // Which group's box or label a point is in, if any (as drawn last).
 export function busHit(pkg, x, y) {
   const inside = ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -294,10 +305,14 @@ export function drawRegisters(ctx, areas, unit, levelOf, t) {
       const size = Math.max(150, 9 * unit);
       // The letters only once they're far enough apart not to overlap (the user).
       a.flagGap ??= Math.min(...a.flags.flatMap((f, i) => a.flags.slice(i + 1).map(g => Math.hypot(f.x - g.x, f.y - g.y))));
+      for (const f of a.flags) f.hit = null;   // clickable only while its letter shows
       if (a.flagGap < size * 1.3) continue;
       for (const f of a.flags) {
         const { level, since } = levelOf(f.node);
         label(ctx, f.letter, f.x, f.y, size, 'center', bitColour(level, glow(since)));
+        // A square a little bigger than the letter, so a single letter is easy to hit.
+        const r = size * 0.6;
+        f.hit = [f.x - r, f.y - r, f.x + r, f.y + r];
       }
     }
   }

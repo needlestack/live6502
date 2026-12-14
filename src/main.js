@@ -10,7 +10,7 @@ import { Chip, runInstruction, hex, NOP_TAIL } from './sim.js';
 import { buildCascade, levelAt } from './cascade.js';
 import { Flow } from './flow.js';
 import { Package } from './package.js';
-import { measureAreas, drawAreas, drawRegisters, drawBuses, busHit, areaAt, areaHit } from './areas.js';
+import { measureAreas, drawAreas, drawRegisters, drawBuses, busHit, areaAt, areaHit, flagHit } from './areas.js';
 import { INSTRUCTIONS, BY_OPCODE, GROUPS, MODES, DEFAULT_OPERANDS, DEFAULT_REGS, DEFAULT_MEM, formOf,
   bytesOf, describeRun } from './instructions.js';
 import { AREA_INFO, BLOCK_INFO, KEY_PARTS, describeName } from './glossary.js';
@@ -1228,6 +1228,9 @@ die.canvas.addEventListener('pointerup', (e) => {
     // A pin: its leg, number or name, bond wire or board trace.
     const pin = pkg.pinAt(...at, 1 / die.scale());
     if (pin) { selectPin(pin); return void (drag = null); }
+    // A flag's letter picks that flag (inside the flags' area, which would otherwise take it).
+    const flag = showAreas && flagHit(areas, ...at);
+    if (flag) { select(flag.node, null, at); return void (drag = null); }
     // While the areas layer shows, a click on an area's title or inside it picks the area.
     // The functional areas first; then the die and the package, for a click between them.
     const area = showAreas && (areaHit(areas, ...at) ?? areaHit(outlines, ...at));
