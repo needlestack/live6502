@@ -348,10 +348,14 @@ function drawSelection(ctx) {
     const boxes = !BUSES.has(selectedBlock) ? [pkg[selectedBlock].box] : showAreas ? [] : pkg.busOutlines(selectedBlock);
     for (const [x0, y0, x1, y1] of boxes) ctx.strokeRect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m);
   }
-  if (selectedPin) {
+  // The pins to trace: the selected one, or a supply's every pin (both VSS pins, the user),
+  // whether the supply was picked by a pin or by one of its pieces on the die.
+  const supply = selectedPin?.supply ?? (selected !== null ? supplyOf(selected) : null);
+  if (selectedPin?.supply) die.fillNode(ctx, data.nodenames[selectedPin.supply], 'rgba(255, 176, 32, 0.85)');
+  for (const p of supply ? supplyPins(supply) : selectedPin ? [selectedPin] : []) {
     // The pin's whole run, traced over in amber: board trace, leg, bond wire; and its wire on
     // the die filled, as when it is clicked there.
-    const p = selectedPin, unit = 1 / die.scale();
+    const unit = 1 / die.scale();
     if (p.node !== null) die.fillNode(ctx, p.node, 'rgba(255, 176, 32, 0.85)');
     ctx.strokeStyle = 'rgba(255, 176, 32, 0.95)';
     ctx.lineWidth = 6 * unit;
@@ -378,9 +382,14 @@ function drawSelection(ctx) {
 
 // Ground (vss) and power (vcc) are one node each electrically, but in the data they are only
 // the hundreds of diffusion islands tied to them: the metal rails that join those islands
-// aren't in segdefs (visual6502 leaves the power metal out). They all light together (the
-// user: that shows they are one connection), and the panel says why they look separate.
-function isSupply(node) { return node === data.nodenames.vss || node === data.nodenames.vcc; }
+// aren't in segdefs (visual6502 leaves the power metal out). Each supply is a single object
+// (the user): its pins, leads, and pieces light together, and any of them opens its one card.
+// A supply's net as one thing (the user): its pins (both VSS pins for ground), and its pieces on
+// the die. Selecting any of them lights all of them.
+function supplyOf(node) { return node === data.nodenames.vss ? 'vss' : node === data.nodenames.vcc ? 'vcc' : null; }
+function supplyPins(supply) { return supply ? pkg.pins.filter(p => p.supply === supply) : []; }
+// The pads aren't in the data (src/package.js, SUPPLY_PADS): the panels say so (the user).
+const PAD_NOTE = `<p class=dim>Pad placement is approximate: the power and ground pads are not recorded in visual6502's data, so they were placed from a photo of the die.</p>`;
 
 // The panel shows one thing: what's selected, or with nothing selected, the instruction (the
 // user: both at once was too much). Each change is remembered, so back and next can step
@@ -446,6 +455,9 @@ $('back').addEventListener('click', () => travel(-1));
 $('next').addEventListener('click', () => travel(1));
 
 function select(node, hits = null, at = null) {
+  // A piece of ground or power on the die opens its supply's card, the same as its pins do.
+  const supply = node !== null ? supplyOf(node) : null;
+  if (supply) return selectPin(supplyPins(supply)[0]);
   selected = node;
   lastPick = { hits, at };
   selectedArea = selectedBlock = selectedPin = null;
@@ -587,19 +599,25 @@ const HELD = {
   so: 'Held low here. It acts only at the moment it falls, so it never does anything.',
 };
 function selectPin(pin) {
+  // A supply is one thing (the user): either VSS pin, or any of its pieces on the die, is the
+  // same card, so it's one entry in back and next and one value in the URL. Its lowest pin
+  // stands for it.
+  if (pin.supply) pin = supplyPins(pin.supply).reduce((a, b) => b.number < a.number ? b : a);
   selected = null;
   selectedArea = selectedBlock = null;
   litPart = null; litNodes = [];
   selectedPin = pin;
   writeHash();
   die.requestDraw();
-  const title = `Pin ${pin.number}: ${pin.label}`;
+  // A supply with more than one pin names them all: "Pins 1 and 21: VSS" (the user).
+  const nums = pin.supply ? supplyPins(pin.supply).map(p => p.number).sort((a, b) => a - b) : [pin.number];
+  const title = `${nums.length > 1 ? 'Pins' : 'Pin'} ${nums.join(' and ')}: ${pin.label}`;
   const [, text, subtitle] = pin.name ? describeName(pin.name) ?? [, '']
     : pin.label === 'VCC' ? describeName('vcc') : pin.label === 'VSS' ? describeName('vss') : [, ''];
   const supply = pin.label === 'VCC' || pin.label === 'VSS';
   // The line under the title: the pin's own (from the glossary), else its direction.
   const direction = subtitle ?? (pin.label === 'NC' ? 'not connected'
-    : supply ? (pin.label === 'VCC' ? 'power in' : 'ground')
+    : supply ? (pin.label === 'VCC' ? 'power in · always +5 V' : 'ground · always 0 V')
     : pin.name === 'clk0' ? 'the clock input: the clock drives it'
     : pin.dir === 'clock' ? 'an output: a copy of the clock, for the board' : PIN_DIRECTION[pin.dir]);
   const leads = pin.to === 'ram' ? 'Its trace runs to RAM.'
@@ -616,7 +634,8 @@ function selectPin(pin) {
     (pin.over ? `<p class=dim>The bar over its name means "active low": it does its job when pulled low (0), and high (1) is the resting state.</p>` : '') +
     (leads ? `<p class=dim>${esc(leads)}</p>` : '') +
     (/^A\d+$/.test(pin.label) ? `<p>${markup('It is one of the address lines.')}</p>`
-      : /^D\d$/.test(pin.label) ? `<p>${markup('It is one of the data lines.')}</p>` : ''), title);
+      : /^D\d$/.test(pin.label) ? `<p>${markup('It is one of the data lines.')}</p>` : '') +
+    (supply ? PAD_NOTE : ''), title);
 }
 
 // The instruction section: what it does, and its cycles with the current one marked.
@@ -705,8 +724,7 @@ function updatePanel() {
     // The level at the leg itself, as the pin is drawn (a change crosses the bond wire first).
     el.textContent = pkg.stateAt(selectedPin, 'pin', flow.time) ? 'now high (1)' : 'now low (0)';
   } else if (el && selected !== null) {
-    el.textContent = isSupply(selected) ? (selected === data.nodenames.vss ? 'always 0 V' : 'always +5 V')
-      : levelAt(cascade, selected, flow.time).level ? 'now high (1)' : 'now low (0)';
+    el.textContent = levelAt(cascade, selected, flow.time).level ? 'now high (1)' : 'now low (0)';
   }
   const box = document.getElementById('contents');
   if (!box || !(selectedArea || selectedBlock)) return;

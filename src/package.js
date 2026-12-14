@@ -12,7 +12,8 @@
 // [number, label, node name, direction, active-low, where its trace goes]. Direction is the
 // datasheet's: 'in', 'out', 'clock', or 'both' for the data pins (which way they go depends on
 // the cycle). Active-low pins get a bar over the name. Power pins have no node to light (the
-// power metal isn't in the data), NC pins connect to nothing.
+// power metal isn't in the data; their pads are placed by hand, SUPPLY_PADS), NC pins connect to
+// nothing.
 const LEFT = [
   [1, 'VSS'], [2, 'RDY', 'rdy', 'in'], [3, 'φ1 OUT', 'clk1out', 'clock'], [4, 'IRQ', 'irq', 'in', true],
   [5, 'NC'], [6, 'NMI', 'nmi', 'in', true], [7, 'SYNC', 'sync', 'out'], [8, 'VCC'],
@@ -25,6 +26,16 @@ const RIGHT = [
   ...[...Array(4).keys()].map(i => [25 - i, 'A' + (15 - i), 'ab' + (15 - i), 'out', false, 'ram']),
   [21, 'VSS'],
 ];
+
+// The power and ground pads: where the bond wires for VCC and the two VSS pins land. visual6502's
+// data leaves out the power metal, pads included, so these were placed by hand from John
+// McMaster's die photo (2026-12-14): 37 pads carry a bond, the 34 signal pads from the data each
+// sit on one, and the three left over sit exactly where the pin order puts power and ground
+// (bond wires can't cross, so pads go round the die in pin order). VCC (pin 8) between SYNC and
+// A0, VSS (pin 1) between RDY and RES, VSS (pin 21) between A11 and A12. Which pad is which is
+// certain; each position is approximate, to a fraction of a pad (the panels say so).
+// [x, y, edge of the die], as Geometry.padOf gives them.
+const SUPPLY_PADS = { 1: [3371, 9600, 'T'], 8: [525, 5528, 'L'], 21: [4307, 365, 'B'] };
 
 // Layout, in die units. The die spans about x 214-8983, y 179-9807.
 const BODY_MARGIN = 2700;       // package body beyond the die on the left and right
@@ -71,6 +82,9 @@ export class Package {
           pin.node = nodenames[nodeName];
           pin.pad = geom.padOf(pin.node);
         }
+        // Power and ground: no node of their own to light here (they never change), but a pad,
+        // so their bond wires are drawn; `supply` names the net they belong to.
+        if (SUPPLY_PADS[number]) { pin.pad = SUPPLY_PADS[number]; pin.supply = label === 'VCC' ? 'vcc' : 'vss'; }
         this.pins.push(pin);
       });
     }

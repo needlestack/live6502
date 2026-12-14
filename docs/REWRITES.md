@@ -822,3 +822,18 @@ Before:
 > into X: it fires for TAX, INX and LDX.
 
 Also (2026-12-14): the parts list shows each part's first paragraph; a lit part shows the rest.
+
+## 35. Ground: why two pins (ours, approved)
+
+`src/glossary.js`, `SUPPLY_INFO.vss`, a paragraph added to the user's Ground text (1), at their
+question "why two pins?" (2026-12-14). The user: "It hints at the gritty physical realities this
+symphonic thing has to work within." Reasoning, not a MOS document: the second pad (pin 21) sits
+among the address pads, by their drivers (placed from the die photo; src/package.js SUPPLY_PADS).
+
+> Ground comes in on two pins, 1 and 21. Every bit of current the CPU uses leaves through ground,
+> and the drivers for the address pins draw big bursts of it when an address changes. The second
+> ground pin, right beside those drivers, gives those bursts their own way out, so they don't
+> lift the ground under the rest of the chip, where a 0 has to stay a 0.
+
+Also: pins 1 and 21, and every ground piece on the die, are one card ("Pins 1 and 21: VSS"), one
+entry in back and next; the same for VCC.
