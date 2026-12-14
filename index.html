@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>live6502</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101012; color: #c8c8d0;
+    font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  /* The die, with the info panel beside it when something is selected; the bar below both. */
+  body { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr) auto; }
+  footer { grid-column: 1 / -1; }
+  /* Placed explicitly: the magnification overlay (#mag) shares the die's cell, and an item placed
+     by hand is placed before the automatic ones, which would push the die out of its cell. */
+  #die { grid-row: 1; grid-column: 1; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #panel { grid-row: 1; grid-column: 2; }
+  footer { grid-row: 2; }
+  /* The controls on the left, the RAM list on the right, beside all their rows. The bar shares
+     the page's columns (subgrid), so the RAM list's edge lines up with the panel's above it (the
+     user); the gap between the columns is the controls' own right padding instead. */
+  footer { border-top: 1px solid #26262b; padding: 6px 12px; display: grid; gap: 4px 0; position: relative;
+    grid-template-columns: subgrid; }
+  footer > .row { grid-column: 1; padding-right: 16px; }
+  /* The timeline ends where the RAM list starts (the user), so RAM runs the bar's full height. */
+  footer > .row.timeline { grid-row: 1; flex-wrap: nowrap; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button, select { background: #1c1c21; color: #d8d8e0; border: 1px solid #34343c; border-radius: 4px;
+    font: inherit; padding: 2px 8px; }
+  button { min-width: 2.2em; }
+  /* The slider, with a tick under it where each cycle starts. */
+  #scrub-wrap { flex: 1; min-width: 160px; position: relative; display: flex; padding-bottom: 5px; }
+  #scrub { flex: 1; margin: 0; accent-color: #ffb020; }
+  #ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; pointer-events: none; }
+  .tick { position: absolute; bottom: 0; width: 1px; height: 5px; background: #9a9aa4; }
+  .tick.overlap { background: #55555f; }
+  #counter { font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 4px; min-width: 15em; }
+  /* The flash on each clock edge: bright, then fading back. */
+  #counter.flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { from { background: #c9a6ff; color: #101012; } to { background: transparent; } }
+  /* The inputs: a name that selects its area, and a value that is live until clicked. */
+  input.val { background: transparent; color: #e8e8f0; border: 1px solid transparent; border-radius: 3px;
+    font: 13px ui-monospace, monospace; padding: 1px 3px; }
+  input.val:not([readonly]):hover { border-color: #34343c; cursor: text; }
+  /* Wide enough to type a byte in binary (%0010 1010). */
+  input.val.editing { background: #24242b; border-color: #ffb020; width: 11ch; }
+  input.val.bad, input.bad { border-color: #e0525a !important; }
+  span.val { font: 13px ui-monospace, monospace; color: #b8b8c2; padding: 1px 3px; }
+  .field { display: inline-flex; align-items: center; gap: 1px; }
+  button.name { background: none; border: none; min-width: 0; padding: 1px 3px; color: #8a8a94; font-weight: 600; }
+  button.name:hover { color: #ffb020; }
+  #sound.on { color: #ffb020; border-color: #ffb020; }
+  /* The magnification, over the die's top-left corner (the same grid cell as the canvas). */
+  /* Narrow, so at fit it sits in the empty corner above the left-hand pins, over nothing. */
+  #mag { grid-row: 1; grid-column: 1; align-self: start; justify-self: start; z-index: 5; margin: 10px; position: relative; width: 128px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 5px 8px; border-radius: 6px;
+    background: rgba(16,16,20,0.75); color: #8a8a94; font-size: 12px; }
+  #mag .line { display: flex; align-items: center; gap: 8px; }
+  #mag button { font-size: 12px; padding: 2px 8px; }
+  /* The start screen: everything greyed out behind one play button. */
+  #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; background: rgba(10,10,12,0.8); backdrop-filter: grayscale(1); color: #b8b8c4; font-size: 14px; cursor: pointer; }
+  #start[hidden] { display: none; }
+  /* A first visit: black, so the chip is first seen at the intro's end, not before it. */
+  #start.first { background: #000; backdrop-filter: none; }
+  #start-play { width: 96px; height: 96px; border-radius: 50%; border: 2px solid #ffb020; background: rgba(24,24,29,0.9);
+    color: #ffb020; font-size: 38px; padding-left: 8px; cursor: pointer; }
+  #start-play:hover { background: #2a2210; }
+  #start .begin { font: 600 26px -apple-system, "SF Pro Display", system-ui, sans-serif; color: #f5f5f7; letter-spacing: -0.01em; margin-top: 6px; }
+  #start .sub { font-size: 14px; color: #8a8a94; margin-top: -8px; }
+  #start #replay { margin-top: 34px; background: none; border: none; color: #6a6a74; font-size: 13px; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px; }
+  #start #replay:hover { color: #f5f5f7; }
+  /* The name, cut out of the intro's first picture (the user): the picture, with a black layer
+     over it that the letters are holes in. The holes are white text in multiply blend: picture
+     times white is the picture, times black is black. A click fades the black away, so the
+     letters open out into the whole picture, which is the intro's first slide underneath, in
+     the same place (inset, scale and mask copied from #intro .bg), so the hand-over is seamless.
+     The letters show the picture at the intro's own dim level (the user), so it opens unchanged.
+     First visits only: a returning visitor's click goes straight to the chip, not the intro. */
+  #start { isolation: isolate; }
+  #start .reveal, #start .cutout { display: none; }
+  #start.first .reveal { display: block; position: absolute; inset: -10vh 0; z-index: -2; transform: scale(1.08);
+    background: url(assets/intro/die-render-full.png) center / cover no-repeat;
+    filter: brightness(0.5) saturate(0.75);
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%);
+    mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%); }
+  #start.first .cutout, #start.first .edge { display: flex; position: absolute; inset: 0; align-items: center;
+    justify-content: center; padding-bottom: 56vh; transition: opacity 1.4s ease; pointer-events: none; }
+  #start.first .cutout { z-index: -1; background: #000; mix-blend-mode: multiply; }
+  #start .cutout span, #start .edge span { font: 900 clamp(90px, 17vw, 300px)/1 -apple-system, "SF Pro Display", system-ui, sans-serif;
+    letter-spacing: -0.02em; }
+  #start .cutout span { color: #fff; }
+  /* The same letters again, unblended: a faint fill and a thin edge, so letters over the
+     picture's dark parts (the package, at the left) still read as letters. The edge is drawn
+     around each letter's whole shape by an SVG filter (#wordmark-edge, beside the markup), not
+     with -webkit-text-stroke: the system font builds some letters (2, 6) from overlapping
+     pieces, and a stroke outlines every piece, showing lines inside the letter. */
+  #start .edge { display: none; }
+  #start .edge span { color: #fff; filter: url(#wordmark-edge); }
+  #start.revealing .edge { opacity: 0; }
+  /* Once open, the start screen fades, showing the intro's first line on the same picture. */
+  #start.gone { opacity: 0; transition: opacity 0.6s; }
+  #start.revealing { cursor: default; pointer-events: none; }
+  #start.revealing .cutout { opacity: 0; }
+  #start > button, #start > div:not(.reveal, .cutout, .edge) { transition: opacity 0.5s; }
+  #start.revealing > button, #start.revealing > div:not(.reveal, .cutout, .edge) { opacity: 0; }
+  /* The intro (src/intro.js): black, one line at a time over dark drifting pictures. */
+  #intro { position: fixed; inset: 0; z-index: 25; background: #000; transition: opacity 0.9s; }
+  #intro[hidden] { display: none; }
+  #intro.leaving { opacity: 0; pointer-events: none; }
+  #intro .bgs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  /* The pictures: dimmed and a little desaturated here, so the files can be swapped as they are. */
+  #intro .bg { position: absolute; inset: -10vh 0; opacity: 0; background: center / cover no-repeat;
+    filter: brightness(0.5) saturate(0.75); will-change: opacity, transform;
+    /* Soft edges: every picture melts into the black instead of ending at a frame. */
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%);
+    mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%); }
+  #intro .bg.trio { display: flex; align-items: center; justify-content: center; gap: 2vw; padding: 0 4vw; filter: none; }
+  #intro .bg.trio img { width: 30vw; height: auto; }
+  #intro .scroller { position: absolute; inset: 0; overflow-y: auto; outline: none; scrollbar-width: none; }
+  #intro .scroller::-webkit-scrollbar { display: none; }
+  #intro .slide { height: 100vh; display: flex; align-items: center; justify-content: center; padding: 0 8vw; }
+  #intro .slide p { margin: 0; max-width: 920px; text-align: center; color: #f5f5f7;
+    font: 600 clamp(26px, 3.8vw, 56px)/1.18 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -0.02em;
+    text-shadow: 0 2px 24px rgba(0,0,0,0.8); will-change: opacity, transform; }
+  #intro .slide.welcome p { font-size: clamp(34px, 5.2vw, 80px); }
+  #intro .slide.welcome .sub { display: block; margin-top: 0.5em; font-size: 0.3em; font-weight: 400; letter-spacing: 0.01em; color: #a1a1aa; }
+  #intro .hint { position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center; color: #8a8a94; font-size: 13px; pointer-events: none; }
+  #intro .skip { position: absolute; top: 16px; right: 18px; background: none; border: none; color: #8a8a94; font-size: 13px; cursor: pointer; }
+  #intro .skip:hover { color: #f5f5f7; }
+  /* The ⓘ beside a line, and the card it opens. */
+  /* Sized from its own font: a third of the line's, the circle one and a half of that. */
+  #intro .slide p .info { display: inline-flex; align-items: center; justify-content: center; font: italic 600 0.34em/1 Georgia, serif;
+    width: 1.5em; height: 1.5em; margin-left: 0.7em; vertical-align: 0.9em; border: 2px solid rgba(245,245,247,0.6);
+    border-radius: 50%; background: none; color: rgba(245,245,247,0.85); cursor: pointer; padding: 0; }
+  #intro .slide p .info:hover { border-color: #ffb020; color: #ffb020; }
+  #intro .info-cards { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.55); }
+  #intro .info-cards[hidden] { display: none; }
+  #intro .card { display: none; width: min(620px, 88vw); max-height: 76vh; overflow-y: auto; padding: 26px 30px;
+    background: rgba(22,22,27,0.96); border: 1px solid #34343c; border-radius: 14px; color: #d0d0d8; font-size: 15px; line-height: 1.5;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  #intro .card.open { display: block; }
+  #intro .card h3 { margin: 0 0 10px; color: #f5f5f7; font: 600 22px -apple-system, "SF Pro Display", system-ui, sans-serif; }
+  #intro .card h4 { margin: 16px 0 6px; color: #f5f5f7; font-size: 15px; }
+  #intro .card ul { margin: 8px 0 0; padding-left: 18px; } #intro .card li { margin: 5px 0; }
+  #intro .card b { color: #f5f5f7; font-weight: 600; }
+  #intro .card table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  #intro .card th { text-align: left; color: #8a8a94; font-weight: 500; padding: 4px 8px 6px 0; border-bottom: 1px solid #34343c; }
+  #intro .card td { padding: 5px 8px 5px 0; border-bottom: 1px solid #26262c; vertical-align: top; }
+  #intro .card td:nth-child(2) { white-space: nowrap; color: #b8b8c4; }
+  /* Fixed year and price columns, so stacked tables (before and after) line up. */
+  #intro .card[data-info=homes] :is(th, td):nth-child(2) { width: 3.5em; }
+  #intro .card[data-info=homes] :is(th, td):nth-child(3) { width: 4.5em; }
+  #intro .card { position: relative; }
+  #intro .card .close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #8a8a94;
+    font-size: 24px; line-height: 1; cursor: pointer; }
+  #intro .card .close:hover { color: #f5f5f7; }
+  #intro .credits { position: absolute; bottom: 10px; left: 14px; color: #55555c; font-size: 10px; pointer-events: none; }
+  #regs { gap: 8px; }
+  #operand-field[hidden] { display: none; }
+  #operand-name { color: #8a8a94; }
+  #ram-box { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; min-height: 0;
+    border-left: 1px solid #26262b; padding-left: 12px; }
+  #ram-box .head { display: flex; align-items: center; gap: 6px; }
+  #ram-box .head .dim { flex: 1; font-size: 11px; }
+  #ram-list { overflow-y: auto; max-height: 88px; }
+  .ram-row { display: flex; align-items: center; gap: 4px; border-radius: 3px; }
+  .ram-row.now { background: rgba(255, 176, 32, 0.16); }
+  .ram-row .name { font: 12px ui-monospace, monospace; color: #b8b8c2; }
+  .ram-row .tag { flex: 1; color: #77777f; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ram-row input[readonly] { color: #8a8a94; }
+  .ram-row .clear { border: none; background: none; min-width: 0; color: #77777f; padding: 0 4px; }
+  .ram-row .clear:hover { color: #e0525a; }
+  #ram-new { display: flex; gap: 4px; align-items: center; margin-top: 2px; }
+  #ram-new input { background: #1c1c21; color: #d8d8e0; border: 1px solid #34343c; border-radius: 3px;
+    font: 12px ui-monospace, monospace; padding: 1px 4px; }
+  #ram-clear { font-size: 11px; padding: 0 6px; margin-left: auto; }
+  .ram-group { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #b8b8c2; margin-top: 3px;
+    text-transform: uppercase; letter-spacing: 0.05em; }
+  .ram-group .dim { text-transform: none; letter-spacing: 0; }
+  #layer-menu { position: absolute; top: 100%; left: 0; margin-top: 4px; font-size: 13px; color: #c8c8d0; background: #1c1c21; border: 1px solid #34343c;
+    border-radius: 6px; padding: 8px 12px; display: grid; gap: 4px; }
+  #layer-menu[hidden] { display: none; }
+  /* The actual-size pictures in the die's and the package's panels. */
+  #panel .actual { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
+  #layer-menu label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  /* The info panel: its own column, always there, so it hides nothing. */
+  #panel { position: relative; width: 300px; overflow: auto; background: #18181d; border-left: 1px solid #26262b;
+    padding: 12px 14px; }
+  #panel section { position: relative; }
+  /* Back and next, top right, on the first line of whatever the panel shows. */
+  #trail { position: absolute; top: 10px; right: 12px; display: flex; gap: 4px; z-index: 1; }
+  /* The first line of what the panel shows runs beside them, so it stops short of them. */
+  #panel > section > :first-child { padding-right: 64px; margin-top: 0; }
+  #trail button { border: 1px solid #34343c; background: #222228; color: #c8c8d0; border-radius: 4px; padding: 1px 9px; }
+  #trail button:disabled { color: #4a4a52; border-color: #2a2a30; }
+  #panel .sec { color: #8a8a94; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #panel ol.cycles { padding-left: 20px; margin: 6px 0; }
+  #panel ol.cycles li { margin: 4px 0; color: #9a9aa4; }
+  #panel ol.cycles li.overlap { list-style: none; margin-left: -20px; }
+  #panel ol.cycles li.overlap > p:first-child::before { content: 'then: '; color: #8a8a94; }
+  #panel ol.cycles li.now { color: #f0f0f6; }
+  #panel ol.cycles li.now::marker { color: #ffb020; }
+  #panel .lands { color: #ffd678; white-space: nowrap; }
+  #panel ol.cycles li p { margin: 0 0 4px; }
+  /* Words with a tooltip (src/tips.js): a faint dotted underline; parts are also clickable. */
+  #panel .tip { border-bottom: 1px dotted #5a5a64; cursor: help; }
+  #panel .tip.go { cursor: pointer; }
+  #panel .tip:hover { color: #f0f0f6; border-bottom-color: #ffb020; }
+  #tip { display: none; position: fixed; z-index: 20; max-width: 320px; padding: 8px 10px; pointer-events: none;
+    background: #23232a; border: 1px solid #3a3a44; border-radius: 6px; color: #d0d0d8; font-size: 12px;
+    line-height: 1.45; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+  #tip p { margin: 0 0 6px; } #tip p:last-child { margin: 0; } #tip .dim { color: #8a8a94; }
+  #panel .lands::before { content: '→ '; }
+  #panel ul.parts { list-style: none; padding: 0; margin: 6px 0; }
+  #panel ul.parts li { margin: 0 0 8px; color: #9a9aa4; }
+  #panel button.part { background: none; border: 1px solid #34343c; color: #e0e0e8; padding: 0 6px; font-weight: 600; }
+  #panel button.part.on { border-color: #ffecb4; color: #ffecb4; }
+  #panel h2 { margin: 0 24px 2px 0; font-size: 16px; color: #ffb020; font-weight: 600; }
+  #panel h3 { margin: 12px 0 2px; font-size: 13px; color: #e0e0e8; font-weight: 600; }
+  #panel p { margin: 6px 0; }
+  #panel .sub { color: #8a8a94; font-variant-numeric: tabular-nums; }
+  #panel table.byte { border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+  #panel table.byte td { text-align: center; padding: 0 4px; font-size: 11px; }
+  #panel table.byte td.name { text-align: left; padding-left: 0; color: #e0e0e8; font-size: 12px; }
+  #panel table.byte td.one, #panel table.byte td.zero { font: 600 16px ui-monospace, monospace; }
+  #panel table.byte td.one { color: #ffd678; }
+  #panel table.byte td.zero { color: #6a6a74; }
+  #panel table.byte tr.dim td:first-child { text-align: left; padding-left: 0; }
+  #panel .num { margin-bottom: 10px; }
+  #panel .num b { color: #ffd678; font-weight: 600; }
+  .dim { color: #77777f; }
+  /* The credit: the bar's last line, the whole width, under the RAM list too. The intro's card
+     has the full credits, but the intro shows once and can be skipped, and the chip data's
+     licence (CC BY-NC-SA) asks for its authors to be named where it's used. */
+  footer > .credit { grid-column: 1 / -1; color: #77777f; }
+  .credit a { color: inherit; }
+</style>
+</head>
+<body>
+<canvas id="die"></canvas>
+<div id="mag"><span id="mag-label" title="Roughly how much bigger than the real chip it's drawn: the die is about 4.3 by 4.6 mm. Screens differ, so it's an estimate."></span>
+  <div class="line"><button id="layers" title="Show or hide the layers of the die, and the labelled areas over it.">Layers</button></div>
+  <div id="layer-menu" hidden></div></div>
+<div id="start"><div class="reveal"></div><div class="cutout"><span>live6502</span></div><div class="edge"><span>live6502</span></div>
+  <!-- The name's edge (index.html, #start .edge): the letters' shape grown by a pixel, minus
+       the shape itself, leaves a one-pixel ring; plus a faint fill inside. -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true"><filter id="wordmark-edge">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="grown"/>
+    <feComposite in="grown" in2="SourceAlpha" operator="out" result="ring"/>
+    <feFlood flood-color="#fff" flood-opacity="0.22"/><feComposite in2="ring" operator="in" result="edge"/>
+    <feFlood flood-color="#fff" flood-opacity="0.05"/><feComposite in2="SourceAlpha" operator="in" result="fill"/>
+    <feMerge><feMergeNode in="fill"/><feMergeNode in="edge"/></feMerge>
+  </filter></svg>
+  <button id="start-play">▶</button><div class="begin">Begin Your Journey</div>
+  <div class="sub">into the heart of technology</div>
+  <button id="replay" hidden>replay the intro</button></div>
+<!-- The intro (src/intro.js): the user's text (docs/REWRITES.md, 10). Each slide's data-bg names
+     its picture below; the pictures are in assets/intro (credits there, and in small print). -->
+<div id="intro" hidden>
+  <div class="bgs">
+    <div class="bg" data-bg="package" style="background-image: url(assets/intro/chip-package.jpg); background-position: 55% center"></div>
+    <div class="bg" data-bg="die" style="background-image: url(assets/intro/die-photo.jpg)"></div>
+    <div class="bg trio" data-bg="family"><img src="assets/intro/c64-dark.jpg" alt=""><img src="assets/intro/atari2600-dark.jpg" alt=""><img src="assets/intro/nes-dark.jpg" alt=""></div>
+    <div class="bg" data-bg="apple" style="background-image: url(assets/intro/apple2.jpg)"></div>
+    <div class="bg" data-bg="close" style="background-image: url(assets/intro/die-render-close.png)"></div>
+    <div class="bg" data-bg="full" style="background-image: url(assets/intro/die-render-full.png)"></div>
+    <div class="bg" data-bg="photo" style="background-image: url(assets/intro/die-photo.jpg); background-size: 140% auto"></div>
+  </div>
+  <div class="scroller" tabindex="-1">
+    <section class="slide" data-bg="full"><p>In 1975, a small team of engineers designed a computer chip that changed the world.<button class="info" data-info="team" aria-label="More about the team">i</button></p></section>
+    <section class="slide" data-bg="die"><p>This computer chip, the MOS 6502 CPU, helped ignite the home computer revolution.<button class="info" data-info="launch" aria-label="More about the launch">i</button></p></section>
+    <section class="slide" data-bg="family"><p>Chips in the 6502 family made possible the Apple II, the Commodore 64, the Atari 2600, the Nintendo Entertainment System, and many more.<button class="info" data-info="family" aria-label="The machines">i</button></p></section>
+    <section class="slide" data-bg="apple"><p>It brought computers out of labs and offices and into people's homes.<button class="info" data-info="homes" aria-label="What computing cost">i</button></p></section>
+    <section class="slide" data-bg="close"><p>Its 4,528 transistors were laid out entirely by hand.<button class="info" data-info="hands" aria-label="How it was drawn">i</button></p></section>
+    <section class="slide" data-bg="package"><p>Fifty years on, it's still being made, and still at work in simple devices today.<button class="info" data-info="still" aria-label="Where it is now">i</button></p></section>
+    <section class="slide" data-bg="photo"><p>Everything you're about to see was traced from photographs of the actual CPU.<button class="info" data-info="traced" aria-label="How it was traced, and credits">i</button></p></section>
+    <section class="slide welcome"><p>Welcome to the MOS 6502.<span class="sub">Click and explore.</span></p></section>
+    <section class="slide end"></section>
+  </div>
+  <!-- The ⓘ popups (the user's outline, docs/REWRITES.md, 11): facts from Wikipedia's MOS
+       Technology 6502, MOS Technology, Chuck Peddle and Bill Mensch pages; the systems' years
+       are from general knowledge, not those pages. -->
+  <div class="info-cards" hidden>
+    <div class="card" data-info="team"><button class="close" aria-label="Close">×</button>
+      <h3>The team</h3>
+      <p>The 6502 was designed at MOS Technology, in Pennsylvania, by a team led by Chuck Peddle.
+        Most of them had worked on Motorola's 6800 chip, and eight left Motorola to build a cheaper one.</p>
+      <ul>
+        <li><b>Chuck Peddle</b>: led the team and shaped the chip's design.</li>
+        <li><b>Bill Mensch</b>: designed the 6502's circuits; he shares the patent on its decimal arithmetic.</li>
+        <li><b>Rod Orgill</b>: designed the 6501, the 6502's twin, and helped shape the architecture.</li>
+        <li><b>Wil Mathys</b>: helped shape the architecture.</li>
+        <li><b>Harry Bawcom, Mike Janes, Sydney-Anne Holt</b>: the layout, drawn by hand.</li>
+        <li><b>Ray Hirt, Terry Holdt</b>: part of the group that left Motorola with Peddle.</li>
+      </ul>
+    </div>
+    <div class="card" data-info="launch"><button class="close" aria-label="Close">×</button>
+      <h3>The launch</h3>
+      <p>The 6502 was introduced at the WESCON electronics show in San Francisco in September 1975, for
+        $25: less than a sixth of the price of Motorola's 6800 or Intel's 8080.</p>
+      <p>Selling on the show floor wasn't allowed, so MOS sold it from a suite at the St. Francis Hotel,
+        out of big jars of chips. Many people thought the price was a scam, until Motorola and Intel
+        cut their own prices to $69.</p>
+      <h4>What set it apart</h4>
+      <ul>
+        <li><b>One power supply.</b> It ran on a single 5-volt supply; Intel's 8080 needed three.</li>
+        <li><b>A clock built in.</b> Its clock generator was on the chip, so a computer needed fewer parts around it.</li>
+        <li><b>A smaller chip.</b> About 4.3 by 4.6 mm, much smaller than the 6800, so more fit on each wafer.</li>
+        <li><b>A better way to make it.</b> MOS projected its masks onto the silicon instead of pressing
+          them against it. About 70% of its chips worked, against about 10% the old way.</li>
+      </ul>
+    </div>
+    <!-- Checked December 2026 (the user asked): prices from the Computer History Museum and
+         Apple I/II pages; before: PDP-8 $18,000 (sources say $18,000-18,500), Nova $3,995 base,
+         IBM 5100 $8,975 entry (to $19,975), from Wikipedia, the CHM and a 1976 Datapro report;
+         Atari 2600 $189.95 list (June 1977 trade magazine, via AtariAge and Wikipedia; $199 is
+         a later retelling), shown as $190; the layout from Harry Bawcom's account (Team 6502, quoted at mjtsai.com),
+         research.swtch.com/6502 and the SIGGRAPH 2010 abstract; ROR from pagetable.com and the 1976
+         manual's note; WDC's estimate from its own homepage; Bender from IEEE Spectrum (David X.
+         Cohen). Left out as unconfirmed: the plots' scale, the Terminator's HUD. Who drew which
+         part of the layout is disputed, so the card names no one (the team card lists the layout
+         people). 20 billion: Apple's A18 Pro. -->
+    <div class="card" data-info="homes"><button class="close" aria-label="Close">×</button>
+      <h3>What computing cost</h3>
+      <p>A $25 processor meant computing could cost what a family might spend on a television, not
+        what a company spent on equipment.</p>
+      <h4>Before: the inexpensive ones</h4>
+      <table>
+        <tr><th></th><th>Year</th><th>Price</th></tr>
+        <tr><td>DEC PDP-8, the first minicomputer to sell widely</td><td>1965</td><td>$18,000</td></tr>
+        <tr><td>Data General Nova (the bare machine: no terminal, no storage)</td><td>1969</td><td>$3,995</td></tr>
+        <tr><td>IBM 5100, IBM's first "portable": 50 pounds</td><td>1975</td><td>$8,975</td></tr>
+      </table>
+      <h4>After: built on the 6502</h4>
+      <table>
+        <tr><th></th><th>Year</th><th>Price</th></tr>
+        <tr><td>KIM-1, a hobby board (MOS's own, built for engineers, loved by hobbyists)</td><td>1976</td><td>$245</td></tr>
+        <tr><td>Atari 2600, a game console, with a 6507 (a cut-down 6502)</td><td>1977</td><td>$190</td></tr>
+        <tr><td>Commodore VIC-20, a computer, likely the first to sell a million</td><td>1981</td><td>$299</td></tr>
+      </table>
+    </div>
+    <div class="card" data-info="hands"><button class="close" aria-label="Close">×</button>
+      <h3>Drawn by hand</h3>
+      <p>There was no software to design chips with. The layout was drawn on drafting boards, one
+        drawing for each layer of the chip, and the final artwork was cut by hand into rubylith, a red
+        masking film, which was photographed down to make the masks.</p>
+      <p>Checking was by hand too. The team coloured in big printed plots of the layout with coloured
+        pencils, wire by wire, to find any two shapes too close together and to make sure the drawing
+        matched the circuit.</p>
+      <h4>4,528 transistors</h4>
+      <p>3,510 of them are switches. The other 1,018 are "loads": transistors that are always on and
+        act as resistors, pulling a wire up to 1 unless a switch pulls it down to 0. A phone's processor
+        today has about 20 billion, over four million times as many, placed by software.</p>
+      <h4>The missing instruction</h4>
+      <p>The first 6502s had no working ROR (rotate right). The manual said it would be available
+        "after June, 1976", and it was.</p>
+    </div>
+    <div class="card" data-info="still"><button class="close" aria-label="Close">×</button>
+      <h3>Still at work</h3>
+      <ul>
+        <li><b>Still made.</b> Bill Mensch founded the Western Design Center in 1978. It still sells a
+          6502, the W65C02S, and licenses the design to be built into other companies' chips.</li>
+        <li><b>Billions of them.</b> WDC estimates 5 to 10 billion chips from the 6502 family so far,
+          most of them hidden inside other chips, in everyday devices.</li>
+        <li><b>Hobbyists.</b> People still build computers around it: on breadboards, following Ben
+          Eater's videos, and as new 8-bit machines like the Commander X16.</li>
+        <li><b>Bender.</b> When Futurama X-rayed Bender's head in 1999, the chip inside was labelled 6502.</li>
+      </ul>
+    </div>
+    <!-- Licences and names: vendor/visual6502/SOURCE.md (each file's header). The method and
+         dates: the team's SIGGRAPH 2010 abstract and talk listing (history.siggraph.org), checked
+         December 2026; visual6502.org itself couldn't be fetched (expired certificate). -->
+    <div class="card" data-info="traced"><button class="close" aria-label="Close">×</button>
+      <h3>Traced from the real chip</h3>
+      <p>In 2009, the Visual 6502 team took a single 6502, exposed its die, and photographed it under a
+        microscope: first its surface, then the silicon beneath. They lined the photos up and traced every
+        shape into polygons: the wiring of the whole chip, all 4,528 transistors. They showed it at
+        SIGGRAPH 2010.</p>
+      <p>From those shapes they built a simulator that runs the chip one transistor at a time, in a web
+        browser. This page runs that same simulator, on that same tracing. Nothing here is drawn to look
+        like a 6502: every wire that lights up is a wire on the real chip, switching when it really would.</p>
+      <h4>Credits</h4>
+      <ul>
+        <li><b>The chip's layout and wiring</b>: Greg James, Brian Silverman and Barry Silverman,
+          visual6502.org (CC BY-NC-SA 3.0).</li>
+        <li><b>The simulator</b>: Brian Silverman and Barry Silverman, with Ed Spittles, Achim Breidenbach
+          and Segher Boessenkool (MIT).</li>
+        <li><b>The die and package photos</b>: John McMaster (CC BY 4.0).</li>
+        <li><b>The machines</b>: Evan-Amos (public domain) and Marcin Wichary (CC BY 2.0).</li>
+        <li><b>This page</b>: animated visuals, descriptions, and soundscape by Jonathan Field and Claude.</li>
+      </ul>
+    </div>
+    <div class="card" data-info="family"><button class="close" aria-label="Close">×</button>
+      <h3>The 6502 family</h3>
+      <p>Some of the machines built on the 6502 or a close relative:</p>
+      <table>
+        <tr><th>System</th><th>Year</th><th>Chip</th></tr>
+        <tr><td>KIM-1</td><td>1976</td><td>6502 (MOS's own demonstration board)</td></tr>
+        <tr><td>Apple I</td><td>1976</td><td>6502</td></tr>
+        <tr><td>Apple II</td><td>1977</td><td>6502</td></tr>
+        <tr><td>Commodore PET</td><td>1977</td><td>6502</td></tr>
+        <tr><td>Atari 2600</td><td>1977</td><td>6507 (a 6502 in a smaller package)</td></tr>
+        <tr><td>Atari 400 and 800</td><td>1979</td><td>6502</td></tr>
+        <tr><td>Commodore VIC-20</td><td>1980</td><td>6502</td></tr>
+        <tr><td>BBC Micro</td><td>1981</td><td>6502</td></tr>
+        <tr><td>Commodore 64</td><td>1982</td><td>6510 (a 6502 with an extra port)</td></tr>
+        <tr><td>Apple IIe</td><td>1983</td><td>6502; 65C02 from 1985</td></tr>
+        <tr><td>Famicom / NES</td><td>1983 / 1985</td><td>Ricoh 2A03 (a 6502 core, decimal mode removed)</td></tr>
+        <tr><td>Oric-1</td><td>1983</td><td>6502</td></tr>
+        <tr><td>Apple IIc</td><td>1984</td><td>65C02</td></tr>
+        <tr><td>Commodore 128</td><td>1985</td><td>8502</td></tr>
+        <tr><td>Atari 7800</td><td>1986</td><td>6502C ("SALLY")</td></tr>
+        <tr><td>Apple IIGS</td><td>1986</td><td>65C816 (a 16-bit descendant)</td></tr>
+        <tr><td>PC Engine / TurboGrafx-16</td><td>1987 / 1989</td><td>HuC6280 (built on a 65C02)</td></tr>
+        <tr><td>Atari Lynx</td><td>1989</td><td>65SC02</td></tr>
+        <tr><td>Super Nintendo</td><td>1990</td><td>Ricoh 5A22 (a 65C816 core)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="hint">scroll ↓</div>
+  <button class="skip">skip intro</button>
+  <div class="credits">Photos: Evan-Amos (public domain); Marcin Wichary (CC BY 2.0); John McMaster (CC BY 4.0).</div>
+</div>
+<aside id="panel"><nav id="trail"><button id="back">←</button><button id="next">→</button></nav><section id="part" hidden></section><section id="ins-info"></section></aside>
+<footer>
+  <!-- The timeline: just under the die, its slider and its cycle together, beside the RAM list. -->
+  <div class="row timeline">
+    <span id="scrub-wrap"><input id="scrub" type="range" min="0" max="1" step="0.01" value="0"
+      title="The timeline: drag to move through the instruction. Each tick marks the start of a cycle. With the timeline selected, ← and → creep through time; otherwise they jump from one clock edge to the next."><span id="ticks"></span></span>
+    <span id="counter" title="Which cycle of the instruction this is."></span>
+  </div>
+  <div class="row">
+    <span class="dim">Instruction</span>
+    <select id="ins" title="The instruction to run. Its operand, the registers and RAM come from the fields beside and below."></select>
+    <span class=field id="operand-field"><span id="operand-name" title="The operand: the byte or address that follows the opcode.">value</span><input class=val id="operand" spellcheck=false></span>
+    <button id="play" title="Play or pause (space).">▶</button>
+    <button id="restart" title="Play the instruction again from the start.">⟲</button>
+    <button id="sound" title="Wind chimes: each clock pulse plays a bass note, and the address lines, data lines and registers strum their bits.">♪</button>
+    <select id="hz">
+      <option value="0.01">0.01 Hz</option><option value="0.05">0.05 Hz</option><option value="0.1" selected>0.1 Hz</option>
+      <option value="0.25">0.25 Hz</option><option value="0.5">0.5 Hz</option>
+      <option value="1">1 Hz</option><option value="2">2 Hz</option>
+    </select>
+    <label title="Once the signals from a clock edge have settled, rush ahead to the next edge instead of waiting out the rest of the half-cycle. The real CPU waits; this saves you the wait."><input type=checkbox id="skip" checked> skip idle</label>
+  </div>
+  <div class="row" id="regs"></div>
+  <div class="credit">
+    Chip data and simulator: Greg James, Brian Silverman, Barry Silverman,
+    <a href="http://www.visual6502.org">www.visual6502.org</a> (layout CC BY-NC-SA 3.0)
+  </div>
+  <div id="ram-box">
+    <div class="head"><button class="name" id="ram-name" title="RAM: what it is. Below, every byte the instruction uses: yours to edit, and the program's.">RAM</button>
+      <span class="dim">every byte is zero, except:</span></div>
+    <div id="ram-list"></div>
+    <div id="ram-new"><input id="ram-new-addr" size=7 placeholder="$address" spellcheck=false>
+      <input id="ram-new-val" size=5 placeholder="value" spellcheck=false><button id="ram-add" title="Add the byte (Enter).">+</button></div>
+  </div>
+</footer>
+<!-- The vendored visual6502 data: classic scripts that define globals. -->
+<script src="vendor/visual6502/nodenames.js"></script>
+<script src="vendor/visual6502/segdefs.js"></script>
+<script src="vendor/visual6502/transdefs.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
