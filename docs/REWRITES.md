@@ -830,10 +830,13 @@ question "why two pins?" (2026-12-14). The user: "It hints at the gritty physica
 symphonic thing has to work within." Reasoning, not a MOS document: the second pad (pin 21) sits
 among the address pads, by their drivers (placed from the die photo; src/package.js SUPPLY_PADS).
 
-> Ground comes in on two pins, 1 and 21. Every bit of current the CPU uses leaves through ground,
-> and the drivers for the address pins draw big bursts of it when an address changes. The second
+> Ground comes in on two pins, 1 and 21. All the electrical current the CPU uses leaves through ground,
+> and the drivers for the address pins draw big bursts when an address changes. The second
 > ground pin, right beside those drivers, gives those bursts their own way out, so they don't
 > lift the ground under the rest of the chip, where a 0 has to stay a 0.
 
 Also: pins 1 and 21, and every ground piece on the die, are one card ("Pins 1 and 21: VSS"), one
 entry in back and next; the same for VCC.
+
+"Every bit of current" became "All the electrical current" (the user, 2026-12-14): "bit" read as
+a bit, in a text about bits.

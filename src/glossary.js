@@ -269,8 +269,8 @@ export const SUPPLY_INFO = {
   vss: ['Ground (Vss)', `0 volts: what every 0 on the CPU is made of. Every wire carries one bit, and
     it's a 0 when a transistor connects the wire down to ground.
 
-    Ground comes in on two pins, 1 and 21. Every bit of current the CPU uses leaves through ground,
-    and the drivers for the address pins draw big bursts of it when an address changes. The second
+    Ground comes in on two pins, 1 and 21. All the electrical current the CPU uses leaves through ground,
+    and the drivers for the address pins draw big bursts when an address changes. The second
     ground pin, right beside those drivers, gives those bursts their own way out, so they don't
     lift the ground under the rest of the chip, where a 0 has to stay a 0.
 
