@@ -157,6 +157,11 @@
   /* Fixed year and price columns, so stacked tables (before and after) line up. */
   #intro .card[data-info=homes] :is(th, td):nth-child(2) { width: 3.5em; }
   #intro .card[data-info=homes] :is(th, td):nth-child(3) { width: 4.5em; }
+  /* Each table's heading sits in its first header cell, level with Year and Price (the user), in
+     the look the h4 above a table had: its colour, size, and weight, and its space above. */
+  #intro .card[data-info=homes] table { margin-top: 16px; }
+  #intro .card[data-info=homes] th { vertical-align: baseline; }
+  #intro .card th.group { color: #f5f5f7; font-size: 15px; font-weight: bold; }
   #intro .card { position: relative; }
   #intro .card .close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #8a8a94;
     font-size: 24px; line-height: 1; cursor: pointer; }
@@ -332,16 +337,14 @@
       <h3>What computing cost</h3>
       <p>A $25 processor meant computing could cost what a family might spend on a television, not
         what a company spent on equipment.</p>
-      <h4>Before: the inexpensive ones</h4>
       <table>
-        <tr><th></th><th>Year</th><th>Price</th></tr>
+        <tr><th class=group>Before: the inexpensive ones</th><th>Year</th><th>Price</th></tr>
         <tr><td>DEC PDP-8, the first minicomputer to sell widely</td><td>1965</td><td>$18,000</td></tr>
         <tr><td>Data General Nova (the bare machine: no terminal, no storage)</td><td>1969</td><td>$3,995</td></tr>
         <tr><td>IBM 5100, IBM's first "portable": 50 pounds</td><td>1975</td><td>$8,975</td></tr>
       </table>
-      <h4>After: built on the 6502</h4>
       <table>
-        <tr><th></th><th>Year</th><th>Price</th></tr>
+        <tr><th class=group>After: built on the 6502</th><th>Year</th><th>Price</th></tr>
         <tr><td>KIM-1, a hobby board (MOS's own, built for engineers, loved by hobbyists)</td><td>1976</td><td>$245</td></tr>
         <tr><td>Atari 2600, a game console, with a 6507 (a cut-down 6502)</td><td>1977</td><td>$190</td></tr>
         <tr><td>Commodore VIC-20, a computer, likely the first to sell a million</td><td>1981</td><td>$299</td></tr>

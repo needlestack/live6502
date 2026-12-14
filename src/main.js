@@ -853,7 +853,7 @@ const FLAG_BITS = 'Its bits, left to right: N V - B D I Z C (- and B are always 
   const NAMES = { a: 'The accumulator (A)', x: 'The X register', y: 'The Y register', s: 'The stack pointer (S)', p: 'The flags (P)' };
   row.innerHTML = REG_FIELDS.map(([k, area]) =>
     `<span class=field>${nameButton(REG_LABELS[k], area, `${NAMES[k]}: click to show it on the CPU. Click its value to change what it starts with.`)}<input class=val data-reg=${k} size=4 spellcheck=false></span>`).join('') +
-    `<span class=field>${nameButton('PC', 'PCL', 'The program counter: the address of the next byte of the program. Click to show it on the CPU.')}<span class=val id=pc></span></span>` +
+    `<span class=field>${nameButton('PC', 'PCL', 'The program counter: the address of the next instruction to fetch. Click to show it on the CPU.')}<span class=val id=pc></span></span>` +
     `<span class=field><button class=name data-block=address title="The address on the address lines now. Click to show the lines.">AB</button><span class=val id=ab></span></span>` +
     `<span class=field><button class=name data-block=data title="The byte on the data lines now. Click to show the lines.">DB</button><span class=val id=db></span></span>` +
     `<span class=dim id=bus-state title="Read or write: what the R/W pin says. SYNC: the CPU is fetching an opcode."></span>`;

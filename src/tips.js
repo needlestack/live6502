@@ -21,7 +21,7 @@ const TERMS = [
   [/^stack pointer$/, { area: 'S' }],
   [/^program counter$/, { area: 'PCL', title: 'Program counter (PC)',
     // Ours: the area texts split it into PCL and PCH, neither of which reads well alone.
-    text: 'Two bytes, PCL and PCH, holding the address of the next byte of the program. It counts up by one as the CPU reads each byte.' }],
+    text: 'Two bytes, PCL and PCH, holding the address of the next instruction to fetch. It counts up by one as the CPU reads each byte.' }],
   [/^RAM$/, { block: 'ram' }],
   [/^address lines$/, { block: 'address' }],
   [/^data lines$/, { block: 'data' }],

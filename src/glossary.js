@@ -370,7 +370,7 @@ export function describeName(name) {
   if ((m = /^ab(\d+)$/.exec(name))) return [`Address pin A${m[1]}`, `One of the 16 wires that tell RAM which byte the CPU wants. Together they make a number from $0000 to $FFFF.`];
   if ((m = /^db(\d)$/.exec(name))) return [`Data pin D${m[1]}`, `One of the 8 wires the byte itself travels on, into the CPU on a read, out on a write.`];
   if ((m = /^dpc-?\d+_(.+)$/.exec(name)) && DPC[m[1]]) return [`Control line: ${m[1]}`, `One of the datapath control lines from the random control logic. While it is on, it connects ${DPC[m[1]]}.`];
-  if ((m = /^op-(.+)$/.exec(name))) return [`Decode PLA row: ${m[1]}`, `One of the decode PLA's 130 rows. It switches on when the opcode and the step (T0-T5) match its pattern, here "${m[1]}", and tells the control logic what to do next.`];
+  if ((m = /^op-(.+)$/.exec(name))) return [`Decode PLA row: ${m[1]}`, `One of the decode PLA's 130 rows. It switches on when the opcode and the step (T0 through T5) match its pattern, here "${m[1]}", and tells the control logic what to do next.`];
   if ((m = /^(idb|sb|adl|adh)(\d)$/.exec(name))) {
     const bus = { idb: 'Internal data bus', sb: 'Special bus', adl: 'Internal address bus, low', adh: 'Internal address bus, high' }[m[1]];
     return [`${bus}, bit ${m[2]}`, `A bus: a shared wire that runs across the datapath, through every register. Control lines decide which register puts its bit on it and which takes it off. Between those moments it is charged up, waiting.`];
