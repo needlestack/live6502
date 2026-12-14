@@ -1054,7 +1054,24 @@ function readHash() {
   if (h.has('off')) for (const m of h.get('off').split(',')) toggleMaterial(m, false);
 }
 
+// The URL is written once things have stopped changing, not on every change. Safari makes each
+// history.replaceState slow and rate-limits it (about 100 calls in 30 seconds, then it refuses
+// until the window passes). A call on every wheel event froze zooming once the instruction had
+// finished playing, and a call on every input event from the timeline slider made dragging go
+// dead for a few seconds (the user, December 2026). Every writer comes through here, so none can
+// do that again.
+const HASH_DELAY = 300;   // ms after the last change
+let hashTimer = null;
 function writeHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(writeHashNow, HASH_DELAY);
+}
+// A change made just before leaving still reaches the URL (for the back button and a reload).
+addEventListener('pagehide', () => { if (hashTimer !== null) writeHashNow(); });
+
+function writeHashNow() {
+  clearTimeout(hashTimer);
+  hashTimer = null;
   const v = die.view;
   const h = new URLSearchParams({ x: Math.round(v.cx), y: Math.round(v.cy), z: +v.zoom.toFixed(2), ins: hex(ins.op), hz });
   // The inputs, where they differ from the defaults (mem= with nothing after it: all cleared).
@@ -1071,17 +1088,10 @@ function writeHash() {
   if (off.length) h.set('off', off.join(','));
   history.replaceState(null, '', '#' + h);
 }
-// The view goes into the URL once it has stopped changing, not on every step of a zoom or a
-// drag. Safari makes each history.replaceState slow (and rate-limits it), and a page that isn't
-// animating gets wheel events at the trackpad's full rate: a call on each one froze zooming for
-// seconds once the instruction had finished playing (the user, December 2026). While playing,
-// Safari bunches the wheel events into the frames, which hid it.
-const VIEW_HASH_DELAY = 300;   // ms after the last view change
-let viewHashTimer = null;
+// The view goes into the URL like everything else: once it settles (see writeHash).
 die.onview = () => {
   updateMagnification();
-  clearTimeout(viewHashTimer);
-  viewHashTimer = setTimeout(writeHash, VIEW_HASH_DELAY);
+  writeHash();
 };
 
 // --- magnification -------------------------------------------------------------------------
