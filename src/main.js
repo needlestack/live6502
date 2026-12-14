@@ -331,12 +331,14 @@ let selectedArea = null;  // or an area, when the areas layer is on
 let selectedBlock = null; // or 'ram' or 'clock', the boxes off the die, or 'address' or 'data', the
                           // lines between (only one of the three)
 const BUSES = new Set(['address', 'data']);
-let litPart = null;       // a part picked from the control logic's list: lit, its panel kept
+let litPart = null;       // a part picked from the control logic's list: its name; its wires lit,
+                          // its panel kept
+let litNodes = [];
 let selectedPin = null;   // or a pin of the package (one of Package.pins)
 
 function drawSelection(ctx) {
   if (selected !== null) die.fillNode(ctx, selected, 'rgba(255, 176, 32, 0.85)');
-  if (litPart !== null) die.fillNode(ctx, litPart, 'rgba(255, 236, 180, 0.95)');
+  for (const n of litNodes) die.fillNode(ctx, n, 'rgba(255, 236, 180, 0.95)');
   if (selectedBlock) {
     // RAM and the clock: their box. (The address and data lines light their own boxes, drawn
     // with the areas; with the areas off, their outlines are drawn here.)
@@ -447,7 +449,7 @@ function select(node, hits = null, at = null) {
   selected = node;
   lastPick = { hits, at };
   selectedArea = selectedBlock = selectedPin = null;
-  litPart = null;
+  litPart = null; litNodes = [];
   writeHash();
   die.requestDraw();
   if (node === null) { showPanel(null); return; }
@@ -472,8 +474,8 @@ function select(node, hits = null, at = null) {
   showPanel(
     `<h2>${esc(title)}</h2>` +
     `<div class=sub>${esc(names.join(', ') || 'unnamed')} · node ${node} · <span id=level></span></div>` +
-    `<p>${esc(text)}</p>` +
-    (areaText && !text.includes(areaText[1]) ? `<h3>In the ${esc(lowerFirst(areaText[0]))}</h3><p>${esc(areaText[1])}</p>` : '') +
+    paragraphs(text) +
+    (areaText && !text.includes(areaText[1]) ? `<h3>In the ${esc(lowerFirst(areaText[0]))}</h3>${paragraphs(areaText[1])}` : '') +
     `<p class=dim>${role}</p>` +
     (others.length ? `<p class=dim>Under it, on other layers: ${esc(others.join(', '))}</p>` : ''), title);
 }
@@ -483,14 +485,14 @@ function selectArea(area) {
   selected = null;
   selectedArea = area;
   selectedBlock = selectedPin = null;
-  litPart = null;
+  litPart = null; litNodes = [];
   writeHash();
   die.requestDraw();
   const [title, text] = AREA_INFO[area.label];
   const holds = area.contents || area.flags;
   showPanel(
     `<h2>${esc(title)}</h2>` +
-    `<p>${esc(text)}</p>` +
+    paragraphs(text) +
     // (The user dropped "an area of the die..." under the title and "To change what it starts
     // with..." here, 2026-12-06, maybe for now: docs/REWRITES.md, 4.)
     (holds ? `<h3>What it holds now</h3><div id=contents></div>`
@@ -498,8 +500,8 @@ function selectArea(area) {
     (area.label === 'RANDOM CONTROL LOGIC' ? keyPartsHtml() : '') + (ACTUAL_SIZE[area.label] ?? ''), title);
   for (const b of document.querySelectorAll('#part button[data-part]')) {
     b.addEventListener('click', () => {
-      const node = data.nodenames[b.dataset.part];
-      litPart = litPart === node ? null : node;
+      litPart = litPart === b.dataset.part ? null : b.dataset.part;
+      litNodes = litPart === null ? [] : partNodes(litPart);
       for (const o of document.querySelectorAll('#part button[data-part]')) o.classList.toggle('on', o === b && litPart !== null);
       die.requestDraw();
     });
@@ -529,27 +531,44 @@ const ACTUAL_SIZE = {
     </svg><span class=dim>← the dashed square: the die inside, to the same scale</span></div>${SIZE_NOTE}`,
 };
 
-// Some of the parts in the control logic, each a button that lights its wire on the die.
+// Some of the parts in the control logic, each a button that lights its wire on the die. Each
+// shows its first paragraph (what it is and why); lit, it shows the rest too (CSS: li .more).
 function keyPartsHtml() {
+  const flat = t => esc(t.replace(/\s+/g, ' ').trim());
   return `<h3>Some of what's in it</h3><p class=dim>Click one to light its wire. Most run a long way, out
     to everything they control; the gates that make them sit in this band.</p><ul class=parts>` +
-    KEY_PARTS.map(([name, title, text]) => `<li><button class=part data-part="${esc(name)}">${esc(title)}</button>` +
-      ` <span class=dim>${esc(name)}</span><br>${esc(text.replace(/\s+/g, ' '))}</li>`).join('') + `</ul>`;
+    KEY_PARTS.map(([name, title, text]) => {
+      const [first, ...rest] = text.split(/\n\s*\n/);
+      return `<li><button class=part data-part="${esc(name)}">${esc(title)}</button>` +
+        ` <span class=dim>${esc(name)}</span><br>${flat(first)}` +
+        rest.map(p => `<span class=more><br><br>${flat(p)}</span>`).join('') + `</li>`;
+    }).join('') + `</ul>`;
+}
+
+// The wires a part's button lights: its own, or every wire whose name matches the entry's pattern
+// (the control-line drivers light all 44 lines). Names that share a wire count once.
+function partNodes(name) {
+  const [, , , lights] = KEY_PARTS.find(([n]) => n === name);
+  if (!lights) return [data.nodenames[name]];
+  return [...new Set(Object.entries(data.nodenames).filter(([n]) => lights.test(n)).map(([, id]) => id))];
 }
 
 function selectBlock(which) {
   selected = null;
   selectedArea = selectedPin = null;
-  litPart = null;
+  litPart = null; litNodes = [];
   selectedBlock = which;
   writeHash();
   die.requestDraw();
   const [title, text] = BLOCK_INFO[which];
-  showPanel(`<h2>${esc(title)}</h2><p>${esc(text)}</p><h3>Now</h3><div id=contents></div>` +
+  showPanel(`<h2>${esc(title)}</h2>${paragraphs(text)}<h3>Now</h3><div id=contents></div>` +
     (which === 'ram' ? `<h3>What it holds</h3><p class=dim>Zero, except the bytes listed beside the controls
       below: the ones you set, and every one this instruction reads or writes. Edit a value there, or add
       one, and the instruction runs again with it.</p>` : ''), title);
 }
+
+// A glossary text's paragraphs: a blank line in the source starts a new one.
+function paragraphs(text) { return text.split(/\n\s*\n/).map(t => `<p>${esc(t)}</p>`).join(''); }
 
 // A pin of the package: what it is, which way it goes, its level now, and where it leads.
 const PIN_DIRECTION = {
@@ -570,7 +589,7 @@ const HELD = {
 function selectPin(pin) {
   selected = null;
   selectedArea = selectedBlock = null;
-  litPart = null;
+  litPart = null; litNodes = [];
   selectedPin = pin;
   writeHash();
   die.requestDraw();
@@ -593,7 +612,7 @@ function selectPin(pin) {
     `<h2>${esc(title)}</h2>` +
     `<div class=sub>${esc(direction)}${pin.node !== null ? ' · <span id=level></span>' : ''}</div>` +
     (pin.label === 'NC' ? `<p>Not connected: nothing inside the CPU is joined to this pin. The 40-pin package had more legs than the chip needed.</p>`
-      : `<p>${esc(text)}</p>`) +
+      : paragraphs(text)) +
     (pin.over ? `<p class=dim>The bar over its name means "active low": it does its job when pulled low (0), and high (1) is the resting state.</p>` : '') +
     (leads ? `<p class=dim>${esc(leads)}</p>` : '') +
     (/^A\d+$/.test(pin.label) ? `<p>${markup('It is one of the address lines.')}</p>`
@@ -712,8 +731,8 @@ function blockHtml(which) {
   if (which === 'clock') {
     const next = cascade.halfSteps[halfStepAt(flow.time) + 1]?.tStart ?? cascade.duration;
     const secs = (next - flow.time) / flowSpeed();
-    return `<p>${hz} Hz: one cycle every ${1 / hz} seconds, here. The real 6502 ran at 1 MHz: a million cycles a second.</p>` +
-      `<p>Now in <b>φ${h.phase}</b> (φ0 is ${h.phase === 2 ? 'high' : 'low'}): ${h.phase === 2 ? 'data moves' : 'the CPU sets up'}. ` +
+    return `<p>${hz} Hz: one cycle every ${1 / hz} seconds, here. The real 6502 ran ${(REAL_HZ / hz).toLocaleString('en-US')} times faster.</p>` +
+      `<p>Now in the <b>φ${h.phase}</b> part of the cycle: ${h.phase === 2 ? 'data moves' : 'the CPU sets up'}. ` +
       (skipIdle ? 'Skipping idle time: the next edge comes as soon as the waves settle.</p>' : `Next edge in ${secs.toFixed(1)} s.</p>`);
   }
   const r = pkg.ramState(flow.time, h);

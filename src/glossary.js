@@ -16,18 +16,58 @@ export const AREA_INFO = {
     values here. Instructions like STA store its value to RAM. This is where most arithmetic results
     show up. Instructions like ADC and SBC add values to it and subtract values from it. It is made of
     eight 1-bit memory cells stacked top to bottom, bit 0 at the top.`],
-  X: ['X register', `An index register: one byte, mostly used as a counter or an offset. LDA $10FF,X reads
-    from $10FF plus X; INX adds one to it. Programs can read and set it.`],
-  Y: ['Y register', `The other index register, the same as X but used by a few different instructions.
-    Programs can read and set it.`],
-  S: ['Stack pointer (S)', `Where the next byte pushed onto the stack will go. The stack lives in memory page
-    $01 ($0100-$01FF); S is the low byte of the address and counts down as things are pushed.
-    JSR uses it to remember where to return to.`],
-  PCL: ['Program counter, low byte (PCL)', `With PCH, the address of the next byte of the program.
-    It goes up by one for each byte the CPU fetches, so the CPU walks through the program. A jump
-    just loads a new value into it.`],
-  PCH: ['Program counter, high byte (PCH)', `The top half of the program counter (see PCL). When PCL
-    rolls over from $FF to $00, PCH goes up by one.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 19).
+  X: ['X register', `This is the X register. When a program needs to step through a list of bytes
+    in RAM, or count how many times something has happened, it uses X. It holds one byte.
+
+    Instructions like LDA $10FF,X read from the address $10FF plus X, so changing X moves along the
+    list. Instructions like INX and DEX add one to X and subtract one from it. Instructions like LDX
+    load values here, and STX stores its value in RAM. It is made of eight 1-bit memory cells
+    stacked top to bottom, bit 0 at the top.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 20). The user's point:
+  // say why there are two index registers, and how Y differs from X.
+  Y: ['Y register', `This is the Y register. It does the same job as X, and having two means a
+    program can step through two lists at once. For example, it can read from one list with X and
+    write to another with Y, or keep a count in one while it moves along a list with the other. It
+    holds one byte.
+
+    The two are not quite interchangeable. Only Y works with a pointer kept in RAM: LDA ($20),Y
+    reads the two bytes at $20 and $21 as an address, adds Y, and reads from there. This lets a
+    program use a list that could be anywhere in memory. Only X can be copied to or from the stack
+    pointer, with TXS and TSX. Instructions like INY, DEY, LDY, and STY work just as they do for X.
+    It is made of eight 1-bit memory cells stacked top to bottom, bit 0 at the top.`],
+  // The user's own words (docs/REWRITES.md, 17), tuned with them.
+  S: ['Stack pointer (S)', `This is the stack pointer. When the CPU is told to jump to a subroutine,
+    it uses the stack pointer to save the RAM address it will return to when the subroutine is done.
+
+    The stack pointer holds one byte: the low byte of the RAM address where the next byte saved on
+    the stack will go. The stack itself is just a reserved area in RAM. It is always in page 1 of
+    the RAM, $0100 through $01FF, so storing the low byte is enough.
+
+    When the CPU is told to JSR (jump to subroutine), it "pushes" the return address onto the stack
+    where the stack pointer tells it. An address is two bytes, so the stack pointer moves down two
+    slots, to a new empty slot for next time. When the CPU is told to RTS (return from subroutine),
+    it "pulls" the address back off the stack, moves the stack pointer back up, and resumes
+    execution at that address.
+
+    Other instructions use the stack too: PHA and PLA push and pull the accumulator, and an
+    interrupt saves the program counter and flags there.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 21). "Next instruction"
+  // is the user's; the byte-by-byte count says what happens partway through one.
+  PCL: ['Program counter, low byte (PCL)', `This is the low byte of the program counter. The program
+    counter is how the CPU keeps its place in a program: it holds the RAM address of the next
+    instruction to fetch. An address is two bytes, so the program counter is split in two. PCL
+    holds the low byte, and PCH holds the high byte.
+
+    An instruction can be one, two, or three bytes long. Each time the CPU fetches one of those
+    bytes, the program counter goes up by one, so the CPU walks through the program in order. When
+    the CPU is told to JMP (jump), it just loads a new address into the program counter, and the
+    program carries on from there. JSR does the same, after saving the return address on the
+    stack.`],
+  PCH: ['Program counter, high byte (PCH)', `This is the high byte of the program counter (see PCL
+    for the whole story). Most of the time it stays the same while PCL counts up. When PCL rolls
+    over from $FF to $00, PCH goes up by one, the way the tens digit goes up when the ones digit
+    passes 9.`],
   // The user's own words (docs/REWRITES.md, 12), tuned: shared between ABL and ABH, and "until
   // it puts in a new one" for "until it writes something new" (it isn't a RAM write).
   ABL: ['Address bus latch, low byte (ABL)', `This latch holds the low byte of the address, for the
@@ -53,22 +93,47 @@ export const AREA_INFO = {
     wires connect the chip to the outside world.`],
   PACKAGE: ['The package', `The package protects the fragile chip and connects it to a circuit
     board. Hair-thin wires run from the chip's pads to the 40 pins, which plug into the board. A real
-    6502 package is about 52 by 15 mm, much bigger than the chip inside; here it's drawn smaller, to
-    fit around the chip.`],
-  'DECODE PLA': ['Decode PLA (programmable logic array)', `The CPU's rulebook. Its inputs are the opcode being
-    run (from the instruction register) and the step it is on (T0-T5). Each of its 130 rows switches
-    on for one pattern: "any load, at step T0", say. Those rows drive the control logic below,
-    which opens and closes the paths between registers. It is a grid because every row is the
-    same circuit, just wired to different inputs.`],
-  FLAGS: ['Processor status flags (P)', `Single bits that remember facts about recent results: N (negative),
-    V (overflow), D (decimal mode), I (interrupts off), Z (zero), C (carry). Branches test them.
-    Programs can read and set them. Not a neat block: the flag cells are scattered among the
+    6502 package is about 52 by 15 mm, much bigger than the chip inside.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 22).
+  'DECODE PLA': ['Decode PLA (programmable logic array)', `This is the decode PLA (programmable logic
+    array). It is how the CPU knows what to do for each instruction. Every instruction is carried
+    out as a series of small steps, and the PLA holds the rules for all of them.
+
+    It looks at two things: the opcode of the instruction being run, kept in the instruction
+    register, and which step of that instruction the CPU is on, T0 through T5. Each of its 130 rows
+    watches for one pattern, like "any load instruction, at step T0." When a row's pattern matches,
+    it switches on, and the control logic below turns it into actions: open this path between two
+    registers, tell the ALU to add, and so on.
+
+    It looks like a grid because every row is the same circuit, just wired to watch for a different
+    pattern. "Programmable" means the designers could set its patterns easily when they made the
+    chip, not that a program can change it.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 18).
+  FLAGS: ['Processor status flags (P)', `These are the processor status flags. Each flag is one bit
+    that remembers a fact about a recent result, so that a later instruction can decide what to do
+    next.
+
+    Z (zero) is set when a result is zero. N (negative) is set when bit 7 of a result is 1. C
+    (carry) holds the bit carried out of an addition, a subtraction, or a shift. V (overflow) is set
+    when adding or subtracting signed numbers gives an answer too big to fit. I (interrupt disable)
+    and D (decimal mode) are settings rather than results.
+
+    Instructions like BEQ and BNE test a flag and branch, or jump, only if it is set or clear.
+    Unlike the registers, the flags are not one neat block: their cells are scattered through the
     control logic.`],
-  'RANDOM CONTROL LOGIC': ['Random control logic', `The glue between the decode PLA and the datapath. It turns the
-    PLA's rows and the clock into about fifty control lines (named "dpc...") that connect registers
-    to buses at exactly the right moments. Chip designers call this "random logic": not random
-    numbers, just gates placed wherever they fit, with no regular pattern like the PLA's grid. It
-    fills the whole band between the datapath below and the PLA above, the flags included.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 23).
+  'RANDOM CONTROL LOGIC': ['Random control logic', `This is the random control logic. It turns the
+    PLA's rules into action, at exactly the right moment in each cycle.
+
+    The PLA says what should happen at this step of the instruction. The control logic combines
+    that with the clock and drives 44 control lines, named "dpc…" in the chip's notes.
+    Each control line opens or closes one path in the datapath below: connect a register to a bus,
+    tell the ALU to add, or load a result into A. It also keeps track of which step of the
+    instruction the CPU is on, and moves it on to the next one.
+
+    Chip designers call this "random logic." That doesn't mean random numbers: the gates are simply
+    placed wherever they fit, with no regular pattern like the PLA's grid. It fills the whole band
+    between the PLA above and the datapath below, and the flags are scattered through it.`],
 };
 
 // Some of the parts scattered through the random control logic, for its panel (each can be lit
@@ -76,44 +141,144 @@ export const AREA_INFO = {
 // the median of the transistors driving each wire (measured 2026-12-06) is between the datapath
 // and the PLA. The names are visual6502's.
 export const KEY_PARTS = [
-  ['clock1', 'The step counter (T0)', `Which cycle of the instruction the CPU is in. T0 and T1 are made here
-    from the clock and the PLA's "this is the last cycle" rows; T2-T5 run along the PLA itself. The PLA
-    reads the step with the opcode, so the same opcode does different things in each cycle.`],
-  ['ONEBYTE', 'One-byte instruction', `Set for opcodes with no operand (INX, CLC, PHA...). It stops the program
-    counter moving on in cycle 2, which is why the next fetch reads the byte cycle 2 already read.`],
-  ['alucin', "The ALU's carry in", `Whether the ALU adds an extra 1. ADC takes it from the C flag, INX and INY
-    set it to make their "+ 1", and SBC uses it as "no borrow".`],
-  ['dpc18_#DAA', 'Decimal adjust', `With the D flag set, ADC counts in decimal: this line corrects the ALU's
-    binary answer, adding 6 to a digit that went past 9. (It is active low: 0 means on. Its partner
-    DSA does the same for SBC.) It fires only for ADC in decimal mode.`],
-  ['INTG', 'Interrupt going', `Set while the CPU is taking an interrupt (IRQ, NMI or reset). It makes the
-    next fetch a BRK in disguise: the same push-and-jump sequence, without reading an opcode from RAM.`],
-  ['RESG', 'Reset going', `Set while RES is being handled. The reset sequence goes through the same steps as
-    an interrupt, but only pretends to push: R/W stays high, so nothing is written.`],
-  ['VEC0', 'Vector select', `Picks which address the CPU jumps through when an interrupt or reset is taken:
-    $FFFA for NMI, $FFFC for reset, $FFFE for IRQ and BRK.`],
-  ['notRdy0', 'Ready', `Follows the RDY pin. When the board pulls RDY low (slow memory that needs more time),
-    this holds the CPU in the cycle it's in, repeating its read until RDY comes back.`],
-  ['dpc3_SBX', 'The control-line drivers', `Along the bottom edge, next to the datapath, a row of drivers turns
-    the logic's decisions into the "dpc" control lines that run down into the registers. This one, SBX,
-    copies the special bus into X: it fires for TAX, INX and LDX.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 25). Which cycle is "T0"
+  // is left vague on purpose: the overlap between instructions is too much for a self-explorer.
+  ['clock1', 'The step counter (T0)', `This is the step counter. It keeps track of which cycle of
+    the current instruction the CPU is on, so the PLA can tell the steps of an instruction apart.
+
+    Every instruction takes two to seven cycles, and each cycle does a different part of the work:
+    fetch the opcode, fetch an address, read a value, and so on. The step counter counts them: T0,
+    T1, T2, and up. The PLA reads the step along with the opcode, so the same opcode can do
+    something different in each cycle. When the PLA sees that the instruction's last step is
+    coming, it tells the counter to start over for the next instruction.
+
+    The first two steps, T0 and T1, are kept here. The rest, T2 through T5, run along the edge of
+    the PLA.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 26).
+  ['ONEBYTE', 'One-byte instruction', `This is the one-byte instruction signal. It switches on for
+    instructions that are a single byte long, with nothing after the opcode, like INX, CLC, and PHA.
+
+    In each instruction's second cycle, the 6502 reads the byte after the opcode before it knows
+    whether it needs it. Most instructions do need it: it's their value, or part of their address.
+    For a one-byte instruction, that byte is really the start of the next instruction. This signal
+    stops the program counter from moving past it, so the CPU reads that byte again as the next
+    opcode, and nothing is skipped.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 27).
+  ['alucin', "The ALU's carry in", `This is the ALU's carry in. It decides whether the ALU adds an
+    extra 1 to its answer.
+
+    When you add numbers by hand, a carry from one column is added into the next. The ALU works on
+    one byte at a time, so a program adds bigger numbers a byte at a time, and the carry from each
+    byte has to be added into the next one. Instructions like ADC (add with carry) take the carry
+    in from the C flag for this. SBC (subtract with carry) uses it too: there, a 1 means nothing
+    was borrowed.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 28). The active-low note
+  // stays because the panel shows the wire's level, and a 0 meaning "on" would confuse otherwise.
+  ['dpc18_#DAA', 'Decimal adjust', `This is the decimal adjust signal. It lets the 6502 do
+    arithmetic in ordinary decimal digits, not just binary.
+
+    Some programs keep numbers as decimal digits, one digit in each half of a byte, so $25 means
+    twenty-five. That makes them easy to show on a screen, which is handy for things like scores
+    and money. When the D flag is set, ADC adds in this kind of decimal. But the ALU still adds in
+    binary, so a digit that goes past 9 comes out wrong. This signal fixes it by adding 6 more,
+    which carries it over into the next digit, as it should.
+
+    It is "active low": 0 means on. Its partner, DSA, does the same job for SBC.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 30).
+  ['INTG', 'Interrupt going', `This is the interrupt signal. It switches on while the CPU is
+    answering an interrupt: a signal from outside that says "stop what you're doing and deal with
+    me." It arrives on one of two pins: IRQ (interrupt request), the everyday kind, which a program
+    can switch off with the I flag, or NMI (non-maskable interrupt), which it can't. A keyboard or a timer might send one. Reset uses it too.
+
+    To answer, the CPU has to save its place, jump to the code that handles the interrupt, and
+    later come back. The BRK instruction already does exactly that, so the 6502 reuses it. Instead
+    of using the opcode it just read, the CPU acts as if it had read BRK: it pushes the program
+    counter and flags onto the stack, then jumps to the handler. When the handler is done, RTI
+    pulls them back, and the program carries on as if nothing had happened.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 31).
+  ['RESG', 'Reset going', `This is the reset signal. It switches on while the CPU is starting up,
+    after the RES pin is pulled low. That happens when the computer is switched on, or when someone
+    presses its reset button.
+
+    Reset has to get the CPU to a known starting place, so it reuses the interrupt steps. It jumps
+    through the address stored at $FFFC and $FFFD, where the computer keeps the start of its startup
+    program. But there's nothing to come back to, so the CPU only pretends to save its place. It
+    goes through the three push steps with R/W held high, so nothing is written, and the stack
+    pointer simply moves down three. That is why S usually starts at $FD after a reset.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 32).
+  ['VEC0', 'Vector select', `This is the vector select signal. It helps pick where the CPU goes when
+    an interrupt or reset happens.
+
+    The CPU doesn't have the addresses of its interrupt and startup code built in. Instead, the
+    last six bytes of memory hold three addresses, called vectors, that the computer's makers fill
+    in: $FFFA and $FFFB for NMI (the interrupt a program can't switch off), $FFFC and $FFFD for
+    reset, and $FFFE and $FFFF for IRQ (the everyday interrupt) and BRK. When an interrupt or reset
+    happens, the CPU reads the two bytes of the right vector and jumps to the address they hold.
+    This signal and its partner, VEC1, choose which of the three it reads.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 33).
+  ['notRdy0', 'Ready', `This is the ready signal. It lets the rest of the computer make the CPU
+    wait.
+
+    The CPU expects RAM to answer within half a cycle, and it never waits on its own. Some memory
+    and other chips are slower than that, so the computer can pull the RDY (ready) pin low to say
+    "not yet." This signal follows that pin. While it's low, the CPU stays in the cycle it's in,
+    repeating the same read until RDY goes high again, and then carries on as if nothing had
+    happened. The Commodore 64 uses it too: its video chip pulls RDY low to borrow the memory for
+    itself.
+
+    On the original 6502, RDY only holds up reads. A write goes ahead regardless.`],
+  // Ours, in the user's style, approved by the user (docs/REWRITES.md, 34). The fourth item: the
+  // wires its button lights, here every control line (dpc0 to dpc43), not just SBX.
+  ['dpc3_SBX', 'The control-line drivers', `These are the control-line drivers. They are where the
+    control logic's decisions turn into action in the datapath.
+
+    There are 44 of them, one for each control line: a long wire that runs down into the registers
+    below. Each line opens one path while it's on. Their names say what they connect, source first.
+    SBX copies the special bus (one of the shared wires that carry bytes between the registers)
+    into X, XSB puts X onto the special bus, SBY copies it into Y, and so on. A control line has to
+    switch many transistors at once, all along its length, so each one needs a strong driver to
+    switch quickly.
+
+    The drivers sit in a row along the bottom edge of the control logic, right next to the datapath
+    they control.`, /^dpc\d+_/],
 ];
-const KEY_PART_INFO = Object.fromEntries(KEY_PARTS.map(([n, t, d]) => [n, [t, d.replace(/\s+/g, ' ')]]));
+// Each paragraph's source line breaks folded to spaces; the blank lines between paragraphs kept.
+const flatten = d => d.split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).join('\n\n');
+// Parts with their own text that aren't in the panel's list (a sampler: decimal adjust already
+// stands for this pair there). Without an entry, a click on the wire got the generic control-line
+// text, which read "it connects decimal adjust after subtracting (off)".
+// Ours, in the user's style, approved by the user (docs/REWRITES.md, 29).
+const DSA = ['Decimal adjust, subtracting', `This is the decimal adjust signal for subtraction, the
+  partner of the one for addition. When the D flag is set, SBC subtracts in decimal digits. But the
+  ALU still subtracts in binary, so a digit that has to borrow comes out wrong: 0 minus 1 gives 15,
+  not 9. This signal fixes it by taking 6 more away from that digit, which turns 15 into 9, as it
+  should.
+
+  It is "active low": 0 means on.`];
+const KEY_PART_INFO = Object.fromEntries([
+  ...KEY_PARTS.map(([n, t, d]) => [n, t, d]),
+  // The wire has two names in visual6502's notes, one per reading of its level; either may come first.
+  ['dpc22_#DSA', ...DSA], ['dpc22_~DSA', ...DSA],
+].map(([n, t, d]) => [n, [t, flatten(d)]]));
 
 // --- power and ground --------------------------------------------------------------------------
 
 export const SUPPLY_INFO = {
   // The user's own words (docs/REWRITES.md, 1): keep as written. Checked: all accurate.
-  vss: ['Ground (Vss)', `0 volts: what every 0 on the CPU is made of. Every wire carries one bit, and it's a 0
-    when a transistor connects the wire down to ground. Ground never changes, so it never lights up in the flow animation. It
-    shows as hundreds of separate pieces where it connects to chip components, but this is all one
-    piece, connected by metal rails that are not shown.`],
-  vcc: ['Power (Vcc)', `+5 volts, the supply. A wire reads 1 when nothing is pulling it to ground: a small
-    "pull-up" tied to power fills it with charge. That trickle is weaker than a transistor pulling
-    down, which is why rising waves here charge more slowly than falling ones drain. Power never
-    changes, so it never lights in the flow. It shows as hundreds of separate pieces where it
-    connects to chip components, but it is all one piece, joined by metal rails that are not shown
-    (visual6502's data leaves the power metal out).`],
+  vss: ['Ground (Vss)', `0 volts: what every 0 on the CPU is made of. Every wire carries one bit, and
+    it's a 0 when a transistor connects the wire down to ground.
+
+    Ground never changes, so it never lights up in the flow animation. It shows as hundreds of
+    separate pieces where it connects to chip components, but this is all one piece, connected by
+    metal rails that are not shown.`],
+  // The user's own words (docs/REWRITES.md, 24), "line" made "wire".
+  vcc: ['Power (Vcc)', `+5 volts: what every 1 on the CPU is made of. Every wire carries one bit, and
+    it's a 1 when it carries +5 volts. The wire changes to a 0 when a transistor connects it to
+    ground, draining the charge.
+
+    Power never changes, so it never lights up in the flow animation. It shows as hundreds of
+    separate pieces where it connects to chip components, but this is all one piece, connected by
+    metal rails that are not shown.`],
 };
 
 // --- named signals -----------------------------------------------------------------------------
@@ -241,9 +406,13 @@ export const BLOCK_INFO = {
     on R/W; on a read RAM looks the byte up and sends it back on D0-D7, on a write it takes the byte
     the CPU sends. RAM has to answer before φ2 ends: the CPU grabs whatever is on the data pins at
     that moment, without waiting.`],
-  clock: ['Clock', `A crystal oscillator on the board, ticking at a steady rate (1 MHz in a real
-    computer of the time: a million cycles a second). It sends one wave to pin 37, φ0. Each fall
-    starts a φ1 half (the CPU sets up: buses charge, the address goes out), each rise a φ2 half
-    (data moves). Everything on the CPU steps in time with it, and nothing happens faster than the
-    slowest step allows: that limit is what sets a chip's top speed.`],
+  clock: ['Clock', `This is the clock: a crystal oscillator outside the CPU that sets the pace for
+    the whole system. In a real computer of the time it ticked at a steady 1 MHz: a million cycles
+    a second. It sends a square wave to pin 37 of the CPU. Each falling edge starts the "φ1" half,
+    where the CPU sets up: buses charge, and the address goes out. Each rising edge starts the "φ2"
+    half, where data moves.
+
+    Everything on the CPU steps in time with the clock, so each half has to last long enough for
+    the slowest step in it to settle. That limit is what sets a chip's top speed. On the original 6502, the slowest step fit in half a millionth of a second, so it was
+    rated for 1 MHz. Modern versions are rated up to 14 times faster.`],
 };

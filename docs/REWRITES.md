@@ -31,6 +31,14 @@ From rewrites 1 and 2 (read back to the user 2026-12-06, who agreed it was close
 8. **Naming**: "CPU" for the processor's role, "6502" only for this design's specifics, "chip"
    for physical parts and chips in general.
 
+9. **What, why, how** (the user's own summary, 2026-12-14): 1) what it is ("This is the…"),
+   2) why it exists or what it's for, 3) how it works ("Instructions like…", "When the CPU is
+   told to…"). Rewrites 17 to 22 follow it.
+10. **Teach something** (the user, 2026-12-14): "whenever you write one of these and I learn
+   something new, I am happy." A real-world example or a surprising fact earns its place (the
+   C64's video chip and RDY; why Y differs from X; decimal in hardware). The test: the user reads
+   the before and doesn't understand; reads the after and does.
+
 Not yet covered by an example (asked for before tuning the rest): an area's description, a
 cycle note, and an instruction's description. ("Reading the numbers" was dropped instead: see 3.)
 
@@ -509,3 +517,308 @@ and fixed widths of 3.5em and 4.5em on its year and price columns so the two tab
 Brought back (the user): "What computing cost", heading changed so a game console fits; "a
 used car" dropped (every "after" price is TV money); after: KIM-1 (a hobby board), Atari 2600 (a
 game console, $189.95 shown as $190), VIC-20 (a computer); both tables' first heading blank.
+
+## 16. The clock's description (the user's)
+
+Ours, before:
+
+> A crystal oscillator on the board, ticking at a steady rate (1 MHz in a real computer of the
+> time: a million cycles a second). It sends one wave to pin 37, φ0. Each fall starts a φ1 half
+> (the CPU sets up: buses charge, the address goes out), each rise a φ2 half (data moves).
+> Everything on the CPU steps in time with it, and nothing happens faster than the slowest step
+> allows: that limit is what sets a chip's top speed.
+
+The user's rewrite, as drafted (the voice: opens "This is the clock", names the edges, then the
+speed story):
+
+> This is the clock. It is crystal oscillator outside the CPU that sets the pace for the system.
+> Ticking at a steady rate of 1 MHz in a real computer of the time: a million cycles a second. It
+> sends a square wave to pin 37 of the CPU. Each falling edge of the pulse starts the "φ1" half,
+> where the CPU sets up, buses charge, the address goes out. Each rising edge of the pulse starts
+> the "φ2" half where data moves.
+>
+> Everything on the CPU steps in time with the clock, and nothing can happen faster than the
+> slowest CPU instruction. That limit is what sets a chip's top speed. On the original 6502, the
+> slowest instructions could fit in one millionth of a second. Modern versions can run as much as
+> 20 times faster.
+
+Corrected: the limit is the slowest step settling within a half-cycle, not the slowest
+instruction (instructions take 2 to 7 cycles: 7 µs at 1 MHz); "half a millionth of a second" is
+one half at 1 MHz; WDC's W65C02S is rated to 14 MHz, so "up to 14 times". The panel's Now lines
+follow the user's: "The real 6502 ran 10,000,000 times faster." (computed from the rate) and "Now
+in the φ1 part of the cycle: the CPU sets up." (the "φ0 is low" aside dropped).
+
+## 17. Stack pointer (S) (the user's)
+
+`src/glossary.js`, `AREA_INFO.S`. First ours in the user's style (2026-12-14), modelled on A's;
+then the user wrote their own, after asking how the stack works (page 1, not zero page; push
+moves S down; JSR's address is two bytes, high byte pushed first).
+
+The user's draft:
+
+> This is the stack pointer. When the CPU is told to jump to a subroutine, it uses the stack
+> pointer to save the RAM address where it will return to when the subroutine is done.
+>
+> The stack pointer holds one byte: the low byte of the RAM address where the CPU should store the
+> return address. The stack itself is just a reserved area in RAM. It is always in page 1 of the
+> RAM (high byte $01), so storing the low byte is enough.
+>
+> When the CPU is told to JSR (jump to subroutine), it "pushes" the return address on to the stack
+> where the stack pointer tells it, and the stack pointer is decremented to point to a new empty
+> slot for next time. When the CPU is told to RTS (return from subroutine), it "pops" the last
+> address from the stack, resumes execution at the address, and moves the stack pointer back up.
+>
+> There are other instructions and features that use the stack pointer as well.
+
+Tuned with the user (agreed): S points where the *next byte* goes (the address is two bytes, and
+S has other uses); the range $0100 through $01FF in place of "high byte $01"; "moves down two
+slots", one per byte; "pull" not "pop", matching PLA and PLP; RTS's steps in their real order;
+the last line names PHA/PLA and interrupts; "on to" to "onto"; the user dropped "where" from
+"the RAM address where it will return to". Simplified on purpose: JSR really pushes the address
+of its own last byte, and RTS adds one.
+
+Voice notes: leads with *why* the part exists (getting back from a subroutine), before how it
+works; "When the CPU is told to…" as the pattern for instructions; quoted terms ("pushes",
+"pulls") introduced as words, not jargon. Paragraph breaks (a blank line in the source) are now
+rendered in area and block panels.
+
+## 18. Processor status flags (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO.FLAGS`. Proposed by us (2026-12-14) as a "name first, purpose
+first" candidate; approved by the user as written.
+
+Before:
+
+> Single bits that remember facts about recent results: N (negative), V (overflow), D (decimal
+> mode), I (interrupts off), Z (zero), C (carry). Branches test them. Programs can read and set
+> them. Not a neat block: the flag cells are scattered among the control logic.
+
+Now: opens "These are the processor status flags", says what a flag is for (a later instruction
+decides what to do), one sentence per flag, then "Instructions like BEQ and BNE…". Simplified on
+purpose: C after a subtraction means "no borrow"; not every instruction sets every flag.
+
+## 19. X register (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO.X`. Proposed by us (2026-12-14); approved by the user as written.
+
+Before:
+
+> An index register: one byte, mostly used as a counter or an offset. LDA $10FF,X reads from
+> $10FF plus X; INX adds one to it. Programs can read and set it.
+
+Now: opens "This is the X register", says what programs use it for (stepping through a list,
+counting), then "Instructions like…" for indexing, INX/DEX, and LDX/STX, and closes on the
+memory cells, like A's.
+
+## 20. Y register (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO.Y`. Proposed by us (2026-12-14) at the user's request to be
+clearer about why there is a Y as well as an X; approved as written ("now I know the
+distinction").
+
+Before:
+
+> The other index register, the same as X but used by a few different instructions. Programs can
+> read and set it.
+
+Now: why two (two lists at once, or a count and a position), then how they differ: only Y
+works with a pointer in RAM, LDA ($20),Y; only X goes to and from the stack pointer. Left out
+on purpose: X's own pointer mode, LDA ($20,X), rarely used.
+
+## 21. Program counter, PCL and PCH (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO.PCL` and `.PCH`. Proposed by us (2026-12-14); approved by the
+user, who asked for "next instruction" in place of "next byte". Accurate between instructions;
+partway through one, the PC points at its next byte, so a sentence was added: an instruction is
+one to three bytes, and the PC goes up by one for each byte fetched.
+
+Before (PCL):
+
+> With PCH, the address of the next byte of the program. It goes up by one for each byte the CPU
+> fetches, so the CPU walks through the program. A jump just loads a new value into it.
+
+Before (PCH):
+
+> The top half of the program counter (see PCL). When PCL rolls over from $FF to $00, PCH goes up
+> by one.
+
+Now: PCL says what the program counter is for (keeping the CPU's place), then the byte count,
+JMP, and JSR (tying it to the stack pointer, 17). PCH points to PCL and adds the tens-digit
+comparison for the rollover.
+
+## 22. Decode PLA (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO['DECODE PLA']`. Proposed by us (2026-12-14); approved as written.
+
+Before:
+
+> The CPU's rulebook. Its inputs are the opcode being run (from the instruction register) and the
+> step it is on (T0-T5). Each of its 130 rows switches on for one pattern: "any load, at step T0",
+> say. Those rows drive the control logic below, which opens and closes the paths between
+> registers. It is a grid because every row is the same circuit, just wired to different inputs.
+
+Now: what (the decode PLA), why (how the CPU knows what to do for each instruction), how (opcode
+and step in, 130 rows each watching for a pattern, the control logic turning matches into
+actions), then why it looks like a grid and what "programmable" means.
+
+## 23. Random control logic (ours, in the user's style)
+
+`src/glossary.js`, `AREA_INFO['RANDOM CONTROL LOGIC']`. Proposed by us (2026-12-14); approved as
+written ("love it").
+
+Before:
+
+> The glue between the decode PLA and the datapath. It turns the PLA's rows and the clock into
+> about fifty control lines (named "dpc...") that connect registers to buses at exactly the right
+> moments. Chip designers call this "random logic": not random numbers, just gates placed wherever
+> they fit, with no regular pattern like the PLA's grid. It fills the whole band between the
+> datapath below and the PLA above, the flags included.
+
+Now: what, why (the PLA's rules into action, on time), how (PLA says what, clock says when,
+control lines do it, with three examples; it also keeps the T-step), then the name explained.
+
+## 24. Power (Vcc) (the user's, after ours mirroring their Ground)
+
+`src/glossary.js`, `SUPPLY_INFO.vcc`. Proposed by us (2026-12-14) to match rewrite 1 sentence
+for sentence; approved as written.
+
+Before:
+
+> +5 volts, the supply. A wire reads 1 when nothing is pulling it to ground: a small "pull-up"
+> tied to power fills it with charge. That trickle is weaker than a transistor pulling down, which
+> is why rising waves here charge more slowly than falling ones drain. Power never changes, so it
+> never lights in the flow. It shows as hundreds of separate pieces where it connects to chip
+> components, but it is all one piece, joined by metal rails that are not shown (visual6502's data
+> leaves the power metal out).
+
+Now: Ground's opening ("+5 volts: what every 1 on the CPU is made of") and its phrasings; the
+visual6502 aside dropped; "waves" to "signals".
+
+Then the user wrote their own, shorter (2026-12-14), now in the page, "line" made "wire":
+
+> +5 volts: what every 1 on the CPU is made of. Every wire carries one bit, and it's a 1 when it
+> carries +5 volts. The wire changes to a 0 when a transistor connects it to ground, draining the
+> charge.
+>
+> Power never changes, so it never lights up in the flow animation. It shows as hundreds of
+> separate pieces where it connects to chip components, but this is all one piece, connected by
+> metal rails that are not shown.
+
+Left out by the user's choice: why rises are slower than falls (the pull-up is weaker than a
+pull-down). Ground (1) got the same paragraph break, before "Ground never changes".
+
+## 25. The step counter (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (clock1). Proposed by us (2026-12-14); approved as written. The
+user agreed to leave which cycle counts as T0 vague: the overlap between one instruction's end
+and the next one's fetch is more than a self-explorer can make clear.
+
+Before:
+
+> Which cycle of the instruction the CPU is in. T0 and T1 are made here from the clock and the
+> PLA's "this is the last cycle" rows; T2-T5 run along the PLA itself. The PLA reads the step
+> with the opcode, so the same opcode does different things in each cycle.
+
+Knock-on: the control logic's parts list now shows each part's first paragraph only; a click on
+a part shows its whole text.
+
+## 26. One-byte instruction (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (ONEBYTE). Proposed by us (2026-12-14); approved ("I read the
+before and I don't understand. I read the after and I do." The test for every rewrite.)
+
+Before:
+
+> Set for opcodes with no operand (INX, CLC, PHA...). It stops the program counter moving on in
+> cycle 2, which is why the next fetch reads the byte cycle 2 already read.
+
+## 27. The ALU's carry in (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (alucin). Proposed by us (2026-12-14); approved with one cut by
+the user: the INX/INY sentence (they switch the carry in on to add one).
+
+Before:
+
+> Whether the ALU adds an extra 1. ADC takes it from the C flag, INX and INY set it to make their
+> "+ 1", and SBC uses it as "no borrow".
+
+## 28. Decimal adjust (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (dpc18_#DAA). Proposed by us (2026-12-14); approved as written.
+The user was surprised the 6502 has decimal in hardware at all (no multiply, but this): a
+candidate for an intro or info card.
+
+Before:
+
+> With the D flag set, ADC counts in decimal: this line corrects the ALU's binary answer, adding 6
+> to a digit that went past 9. (It is active low: 0 means on. Its partner DSA does the same for
+> SBC.) It fires only for ADC in decimal mode.
+
+## 29. Decimal adjust, subtracting (new; ours, in the user's style)
+
+`src/glossary.js`, `DSA` (shown for the dpc22 wire, by either of its names). The user asked
+about the subtraction partner mentioned in 28 (2026-12-14). It had only the generic control-line
+text ("it connects decimal adjust after subtracting (off)"). Approved as written; shown for a
+click on the wire only, not added to the parts list. Checked: $10 - $01 is $0F in binary; 6 off
+the low digit gives $09.
+
+## 30. Interrupt going (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (INTG). Proposed by us (2026-12-14); approved as written.
+
+Before:
+
+> Set while the CPU is taking an interrupt (IRQ, NMI or reset). It makes the next fetch a BRK in
+> disguise: the same push-and-jump sequence, without reading an opcode from RAM.
+
+Fixed: the CPU does read the opcode byte, then ignores it ("instead of using the opcode it just
+read"), not "without reading" one.
+
+## 31. Reset going (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (RESG). Proposed by us (2026-12-14); approved ("good enough").
+
+Before:
+
+> Set while RES is being handled. The reset sequence goes through the same steps as an
+> interrupt, but only pretends to push: R/W stays high, so nothing is written.
+
+"Usually $FD": S powers up at whatever value it happens to hold, most often $00.
+
+## 32. Vector select (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (VEC0). Proposed by us (2026-12-14); approved, with the user
+asking for NMI and IRQ to be defined ("your call": parentheses, as the part texts have no
+tooltips). Defined in full in Interrupt going (30): IRQ (interrupt request), the everyday kind a
+program can switch off with the I flag; NMI (non-maskable interrupt), which it can't. Here,
+briefly again.
+
+Before:
+
+> Picks which address the CPU jumps through when an interrupt or reset is taken: $FFFA for NMI,
+> $FFFC for reset, $FFFE for IRQ and BRK.
+
+## 33. Ready (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (notRdy0). Proposed by us (2026-12-14); approved ("perfect").
+Added: the C64's video chip pulling RDY to borrow the memory; RDY ignored on writes (NMOS).
+
+Before:
+
+> Follows the RDY pin. When the board pulls RDY low (slow memory that needs more time), this holds
+> the CPU in the cycle it's in, repeating its read until RDY comes back.
+
+## 34. The control-line drivers (ours, in the user's style)
+
+`src/glossary.js`, `KEY_PARTS` (dpc3_SBX). Proposed by us (2026-12-14); the user asked why
+"this one" and what about SBY and the rest, then agreed: the text is about the whole row (44
+lines, dpc0 to dpc43, names read source first), and its button lights all 44 wires, not just SBX.
+Knock-on: the random control logic (23) says "44 control lines", not "about fifty".
+
+Before:
+
+> Along the bottom edge, next to the datapath, a row of drivers turns the logic's decisions into
+> the "dpc" control lines that run down into the registers. This one, SBX, copies the special bus
+> into X: it fires for TAX, INX and LDX.
+
+Also (2026-12-14): the parts list shows each part's first paragraph; a lit part shows the rest.

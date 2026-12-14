@@ -220,6 +220,8 @@
   #panel .lands::before { content: '→ '; }
   #panel ul.parts { list-style: none; padding: 0; margin: 6px 0; }
   #panel ul.parts li { margin: 0 0 8px; color: #9a9aa4; }
+  #panel ul.parts li .more { display: none; }
+  #panel ul.parts li:has(button.on) .more { display: inline; }
   #panel button.part { background: none; border: 1px solid #34343c; color: #e0e0e8; padding: 0 6px; font-weight: 600; }
   #panel button.part.on { border-color: #ffecb4; color: #ffecb4; }
   #panel h2 { margin: 0 24px 2px 0; font-size: 16px; color: #ffb020; font-weight: 600; }
@@ -307,7 +309,7 @@
       <p>Selling on the show floor wasn't allowed, so MOS sold it from a suite at the St. Francis Hotel,
         out of big jars of chips. Many people thought the price was a scam, until Motorola and Intel
         cut their own prices to $69.</p>
-      <h4>What set it apart</h4>
+      <h4>What else set it apart</h4>
       <ul>
         <li><b>One power supply.</b> It ran on a single 5-volt supply; Intel's 8080 needed three.</li>
         <li><b>A clock built in.</b> Its clock generator was on the chip, so a computer needed fewer parts around it.</li>
