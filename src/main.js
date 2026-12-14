@@ -1052,7 +1052,18 @@ function writeHash() {
   if (off.length) h.set('off', off.join(','));
   history.replaceState(null, '', '#' + h);
 }
-die.onview = () => { writeHash(); updateMagnification(); };
+// The view goes into the URL once it has stopped changing, not on every step of a zoom or a
+// drag. Safari makes each history.replaceState slow (and rate-limits it), and a page that isn't
+// animating gets wheel events at the trackpad's full rate: a call on each one froze zooming for
+// seconds once the instruction had finished playing (the user, December 2026). While playing,
+// Safari bunches the wheel events into the frames, which hid it.
+const VIEW_HASH_DELAY = 300;   // ms after the last view change
+let viewHashTimer = null;
+die.onview = () => {
+  updateMagnification();
+  clearTimeout(viewHashTimer);
+  viewHashTimer = setTimeout(writeHash, VIEW_HASH_DELAY);
+};
 
 // --- magnification -------------------------------------------------------------------------
 
