@@ -1249,19 +1249,19 @@ const REVEAL_FADE_MS = 600;   // then the start screen fading off it: #start.gon
 function start(replay = false) {
   const el = $('start');
   if (el.hidden || el.classList.contains('revealing')) return;
-  // A first visit: the name opens out into the intro's first picture (index.html, #start .cutout),
-  // with the intro already running beneath it, then the start screen goes.
-  if (el.classList.contains('first') && !replay) {
-    el.classList.add('revealing');
-    setTimeout(() => el.classList.add('gone'), REVEAL_MS);
-    setTimeout(() => { el.hidden = true; }, REVEAL_MS + REVEAL_FADE_MS);
-  } else el.hidden = true;
+  if (el.classList.contains('gone')) return;
+  const intro = !introSeen() || replay;
+  // Into the intro: the name opens out into its first picture (index.html, #start .cutout), with
+  // the intro already running beneath it, then the start screen fades. Straight to the chip (a
+  // return): the start screen just fades (the user).
+  if (intro) el.classList.add('revealing');
+  setTimeout(() => el.classList.add('gone'), intro ? REVEAL_MS : 0);
+  setTimeout(() => { el.hidden = true; }, (intro ? REVEAL_MS : 0) + REVEAL_FADE_MS);
   setSound(true);
   // The first time in this browser, the intro first (src/intro.js); the pad plays under it.
-  if (introSeen() && !replay) setPlaying(true);
-  else runIntro(() => setPlaying(true));
+  if (intro) runIntro(() => setPlaying(true));
+  else setPlaying(true);
 }
 $('start').addEventListener('click', () => start());
-if (!introSeen()) $('start').classList.add('first');
 $('replay').hidden = !introSeen();
 $('replay').addEventListener('click', (e) => { e.stopPropagation(); start(true); });

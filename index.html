@@ -56,18 +56,18 @@
     background: rgba(16,16,20,0.75); color: #8a8a94; font-size: 12px; }
   #mag .line { display: flex; align-items: center; gap: 8px; }
   #mag button { font-size: 12px; padding: 2px 8px; }
-  /* The start screen: everything greyed out behind one play button. */
+  /* The start screen: black, the name, one play button. Black, so the chip is first seen after
+     it (at the intro's end on a first visit; at once on a return). */
   #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 14px; background: rgba(10,10,12,0.8); backdrop-filter: grayscale(1); color: #b8b8c4; font-size: 14px; cursor: pointer; }
+    justify-content: center; gap: 14px; background: #000; color: #b8b8c4; font-size: 14px; cursor: pointer; }
   #start[hidden] { display: none; }
-  /* A first visit: black, so the chip is first seen at the intro's end, not before it. */
-  #start.first { background: #000; backdrop-filter: none; }
   #start-play { width: 96px; height: 96px; border-radius: 50%; border: 2px solid #ffb020; background: rgba(24,24,29,0.9);
     color: #ffb020; font-size: 38px; padding-left: 8px; cursor: pointer; }
   #start-play:hover { background: #2a2210; }
   #start .begin { font: 600 26px -apple-system, "SF Pro Display", system-ui, sans-serif; color: #f5f5f7; letter-spacing: -0.01em; margin-top: 6px; }
   #start .sub { font-size: 14px; color: #8a8a94; margin-top: -8px; }
-  #start #replay { margin-top: 34px; background: none; border: none; color: #6a6a74; font-size: 13px; cursor: pointer;
+  /* Out of the column's flow, so the button and the name sit where they do on a first visit. */
+  #start #replay { position: absolute; top: calc(50% + 118px); background: none; border: none; color: #6a6a74; font-size: 13px; cursor: pointer;
     text-decoration: underline; text-underline-offset: 3px; }
   #start #replay:hover { color: #f5f5f7; }
   /* The name, cut out of the intro's first picture (the user): the picture, with a black layer
@@ -76,17 +76,17 @@
      letters open out into the whole picture, which is the intro's first slide underneath, in
      the same place (inset, scale and mask copied from #intro .bg), so the hand-over is seamless.
      The letters show the picture at the intro's own dim level (the user), so it opens unchanged.
-     First visits only: a returning visitor's click goes straight to the chip, not the intro. */
+     A returning visitor sees the name too (the user), but play just fades the start screen to
+     the chip (#start.gone); "replay the intro" opens the name as on a first visit. */
   #start { isolation: isolate; }
-  #start .reveal, #start .cutout { display: none; }
-  #start.first .reveal { display: block; position: absolute; inset: -10vh 0; z-index: -2; transform: scale(1.08);
+  #start .reveal { position: absolute; inset: -10vh 0; z-index: -2; transform: scale(1.08);
     background: url(assets/intro/die-render-full.png) center / cover no-repeat;
     filter: brightness(0.5) saturate(0.75);
     -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%);
     mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%); }
-  #start.first .cutout, #start.first .edge { display: flex; position: absolute; inset: 0; align-items: center;
+  #start .cutout, #start .edge { display: flex; position: absolute; inset: 0; align-items: center;
     justify-content: center; padding-bottom: 56vh; transition: opacity 1.4s ease; pointer-events: none; }
-  #start.first .cutout { z-index: -1; background: #000; mix-blend-mode: multiply; }
+  #start .cutout { z-index: -1; background: #000; mix-blend-mode: multiply; }
   #start .cutout span, #start .edge span { font: 900 clamp(90px, 17vw, 300px)/1 -apple-system, "SF Pro Display", system-ui, sans-serif;
     letter-spacing: -0.02em; }
   #start .cutout span { color: #fff; }
@@ -95,11 +95,11 @@
      around each letter's whole shape by an SVG filter (#wordmark-edge, beside the markup), not
      with -webkit-text-stroke: the system font builds some letters (2, 6) from overlapping
      pieces, and a stroke outlines every piece, showing lines inside the letter. */
-  #start .edge { display: none; }
   #start .edge span { color: #fff; filter: url(#wordmark-edge); }
   #start.revealing .edge { opacity: 0; }
-  /* Once open, the start screen fades, showing the intro's first line on the same picture. */
-  #start.gone { opacity: 0; transition: opacity 0.6s; }
+  /* Once open, the start screen fades, showing the intro's first line on the same picture (or
+     the chip, on a return). */
+  #start.gone { opacity: 0; transition: opacity 0.6s; pointer-events: none; }
   #start.revealing { cursor: default; pointer-events: none; }
   #start.revealing .cutout { opacity: 0; }
   #start > button, #start > div:not(.reveal, .cutout, .edge) { transition: opacity 0.5s; }
@@ -108,6 +108,11 @@
   #intro { position: fixed; inset: 0; z-index: 25; background: #000; transition: opacity 0.9s; }
   #intro[hidden] { display: none; }
   #intro.leaving { opacity: 0; pointer-events: none; }
+  #intro.arrived { cursor: pointer; }   /* at "Welcome": a click goes over to the chip */
+  /* There the photo credits would sit on the page's own credit line, which shows through: no
+     photo is shown at "Welcome" anyway. */
+  #intro .credits { transition: opacity 0.4s; }
+  #intro.arrived .credits { opacity: 0; }
   #intro .bgs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   /* The pictures: dimmed and a little desaturated here, so the files can be swapped as they are. */
   #intro .bg { position: absolute; inset: -10vh 0; opacity: 0; background: center / cover no-repeat;
@@ -277,7 +282,6 @@
     <section class="slide" data-bg="package"><p>Fifty years on, it's still being made, and still at work in simple devices today.<button class="info" data-info="still" aria-label="Where it is now">i</button></p></section>
     <section class="slide" data-bg="photo"><p>Everything you're about to see was traced from photographs of the actual CPU.<button class="info" data-info="traced" aria-label="How it was traced, and credits">i</button></p></section>
     <section class="slide welcome"><p>Welcome to the MOS 6502.<span class="sub">Click and explore.</span></p></section>
-    <section class="slide end"></section>
   </div>
   <!-- The ⓘ popups (the user's outline, docs/REWRITES.md, 11): facts from Wikipedia's MOS
        Technology 6502, MOS Technology, Chuck Peddle and Bill Mensch pages; the systems' years
@@ -389,7 +393,7 @@
           and Segher Boessenkool (MIT).</li>
         <li><b>The die and package photos</b>: John McMaster (CC BY 4.0).</li>
         <li><b>The machines</b>: Evan-Amos (public domain) and Marcin Wichary (CC BY 2.0).</li>
-        <li><b>This page</b>: animated visuals, descriptions, and soundscape by Jonathan Field and Claude.</li>
+        <li><b>This page</b>: animated visuals, descriptions, and soundscape by Jonathan Field with Claude Code.</li>
       </ul>
     </div>
     <div class="card" data-info="family"><button class="close" aria-label="Close">×</button>
@@ -448,7 +452,8 @@
   <div class="row" id="regs"></div>
   <div class="credit">
     Chip data and simulator: Greg James, Brian Silverman, Barry Silverman,
-    <a href="http://www.visual6502.org">www.visual6502.org</a> (layout CC BY-NC-SA 3.0)
+    <a href="http://www.visual6502.org">www.visual6502.org</a> (layout CC BY-NC-SA 3.0)<br>
+    Animated visuals, descriptions, and soundscape by Jonathan Field with Claude Code
   </div>
   <div id="ram-box">
     <div class="head"><button class="name" id="ram-name" title="RAM: what it is. Below, every byte the instruction uses: yours to edit, and the program's.">RAM</button>

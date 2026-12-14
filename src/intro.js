@@ -21,16 +21,22 @@ export const introSeen = () => {
 const TEXT_FADE = 1.8;   // a line is gone 0.55 of a screen from the middle
 const BG_FADE = 1.25;    // its picture a little later, so pictures cross-fade under the words
 const DRIFT = 9;         // vh the picture moves per screen scrolled: slower than the text
+// The hand-over to the chip (the user): the scroll stops with "Welcome" in the middle (it's the
+// last slide), the chip a little dark behind it, and a click anywhere ends the intro. ("Click and
+// explore." under it says so.)
+const WELCOME_DIM = 0.35;     // the black over the chip with "Welcome" in the middle
+const WELCOME_RISE = 0.6;     // screens below the middle where the black is still full
+const WELCOME_HERE = 0.05;    // "Welcome" this near the middle (screens) counts as arrived
 
 export function runIntro(onDone) {
   const intro = document.getElementById('intro'), scroller = intro.querySelector('.scroller');
   const slides = [...intro.querySelectorAll('.slide')];
   const bgs = new Map([...intro.querySelectorAll('.bg')].map(b => [b.dataset.bg, b]));
-  const welcome = intro.querySelector('.slide.welcome'), end = intro.querySelector('.slide.end');
+  const welcome = intro.querySelector('.slide.welcome');
   intro.hidden = false;
   scroller.focus();   // so the keys (space, arrows, page down) scroll it
 
-  let done = false;
+  let done = false, arrived = false;   // arrived: "Welcome" is in the middle (frame())
   function finish() {
     if (done) return;
     done = true;
@@ -45,6 +51,7 @@ export function runIntro(onDone) {
     const vh = innerHeight, middle = vh / 2;
     const dist = el => { const r = el.getBoundingClientRect(); return (r.top + r.height / 2 - middle) / vh; };
     const shown = new Map();   // bg -> how much
+    const dw = dist(welcome);
     for (const s of slides) {
       const d = dist(s);
       const text = s.querySelector('p');
@@ -59,11 +66,11 @@ export function runIntro(onDone) {
       }
     }
     for (const bg of bgs.values()) bg.style.opacity = shown.get(bg) ?? 0;
-    // The black falls away as "Welcome" reaches the middle: the chip is there behind it.
-    intro.style.backgroundColor = `rgba(0,0,0,${Math.min(1, Math.max(0, dist(welcome) * 1.6))})`;
+    // The black falls away as "Welcome" rises, to WELCOME_DIM with it in the middle.
+    intro.style.backgroundColor = `rgba(0,0,0,${WELCOME_DIM + (1 - WELCOME_DIM) * Math.min(1, Math.max(0, dw) / WELCOME_RISE)})`;
+    arrived = dw < WELCOME_HERE;
+    intro.classList.toggle('arrived', arrived);
     intro.querySelector('.hint').style.opacity = Math.max(0, 1 - scroller.scrollTop / (vh * 0.3));
-    // Scrolled on past it: over to the chip.
-    if (dist(end) <= 0.05) { finish(); return; }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -81,6 +88,8 @@ export function runIntro(onDone) {
       return;
     }
     if (!cards.hidden && (e.target === cards || e.target.closest('.close'))) close();
+    // At "Welcome", a click anywhere (but skip, which finishes anyway) goes over to the chip.
+    else if (arrived && cards.hidden) finish();
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cards.hidden) close(); });
 }

@@ -229,10 +229,12 @@ export function drawAreas(ctx, areas, unit, selected = null) {
     const size = Math.max(a.labelAt === 'inside' ? 260 : 170, 11 * unit);
     // An area with named columns (DATA): its name a line higher, the columns' names in its place,
     // but only once there's room: zoomed out, the names would crowd the bits (the user). The
-    // columns are close (about 15 px apart at the fitted view), so the names grow outward from
+    // columns are close (about 6 px apart at the fitted view, about 20x), so the names grow outward from
     // the gap between them: the left one ends just before it, the right one starts just after.
     const [cl, cr] = a.columns ?? [], mid = cl && cr ? (cl.x + cr.x) / 2 : 0, gap = cl && cr ? Math.abs(cr.x - cl.x) : 0;
-    const COLUMNS_PX = 20;   // the columns this far apart on screen, there's room for their names
+    // The columns this far apart on screen, the names show: 10 px is about 40x (the user: IN and
+    // OUT should stay that far out; at 20 px they went at about 65x).
+    const COLUMNS_PX = 10;
     const columns = cl && cr && gap / unit >= COLUMNS_PX ? a.columns : [];
     const lift = columns.length ? size * 1.05 : 0;
     const [tx, ty, align] = a.labelAt === 'left' ? [x0 - 80, (y0 + y1) / 2, 'right']
