@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- maximum-scale=1: iOS Safari zooms the page in on any focused input under 16px (the
+     register and RAM boxes) and leaves it zoomed; this stops that. iOS still lets a person pinch
+     the page itself. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>live6502</title>
 <style>
+  /* -webkit-text-size-adjust: iOS Safari enlarges text when a phone is turned sideways. */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { margin: 0; height: 100%; background: #101012; color: #c8c8d0;
     font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
   /* The die, with the info panel beside it when something is selected; the bar below both. */
@@ -139,33 +144,33 @@
     width: 1.5em; height: 1.5em; margin-left: 0.7em; vertical-align: 0.9em; border: 2px solid rgba(245,245,247,0.6);
     border-radius: 50%; background: none; color: rgba(245,245,247,0.85); cursor: pointer; padding: 0; }
   #intro .slide p .info:hover { border-color: #ffb020; color: #ffb020; }
-  #intro .info-cards { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+  .info-cards { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
     background: rgba(0,0,0,0.55); }
-  #intro .info-cards[hidden] { display: none; }
-  #intro .card { display: none; width: min(620px, 88vw); max-height: 76vh; overflow-y: auto; padding: 26px 30px;
+  .info-cards[hidden] { display: none; }
+  .card { display: none; width: min(620px, 88vw); max-height: 76vh; overflow-y: auto; padding: 26px 30px;
     background: rgba(22,22,27,0.96); border: 1px solid #34343c; border-radius: 14px; color: #d0d0d8; font-size: 15px; line-height: 1.5;
     box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
-  #intro .card.open { display: block; }
-  #intro .card h3 { margin: 0 0 10px; color: #f5f5f7; font: 600 22px -apple-system, "SF Pro Display", system-ui, sans-serif; }
-  #intro .card h4 { margin: 16px 0 6px; color: #f5f5f7; font-size: 15px; }
-  #intro .card ul { margin: 8px 0 0; padding-left: 18px; } #intro .card li { margin: 5px 0; }
-  #intro .card b { color: #f5f5f7; font-weight: 600; }
-  #intro .card table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  #intro .card th { text-align: left; color: #8a8a94; font-weight: 500; padding: 4px 8px 6px 0; border-bottom: 1px solid #34343c; }
-  #intro .card td { padding: 5px 8px 5px 0; border-bottom: 1px solid #26262c; vertical-align: top; }
-  #intro .card td:nth-child(2) { white-space: nowrap; color: #b8b8c4; }
+  .card.open { display: block; }
+  .card h3 { margin: 0 0 10px; color: #f5f5f7; font: 600 22px -apple-system, "SF Pro Display", system-ui, sans-serif; }
+  .card h4 { margin: 16px 0 6px; color: #f5f5f7; font-size: 15px; }
+  .card ul { margin: 8px 0 0; padding-left: 18px; } .card li { margin: 5px 0; }
+  .card b { color: #f5f5f7; font-weight: 600; }
+  .card table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .card th { text-align: left; color: #8a8a94; font-weight: 500; padding: 4px 8px 6px 0; border-bottom: 1px solid #34343c; }
+  .card td { padding: 5px 8px 5px 0; border-bottom: 1px solid #26262c; vertical-align: top; }
+  .card td:nth-child(2) { white-space: nowrap; color: #b8b8c4; }
   /* Fixed year and price columns, so stacked tables (before and after) line up. */
-  #intro .card[data-info=homes] :is(th, td):nth-child(2) { width: 3.5em; }
-  #intro .card[data-info=homes] :is(th, td):nth-child(3) { width: 4.5em; }
+  .card[data-info=homes] :is(th, td):nth-child(2) { width: 3.5em; }
+  .card[data-info=homes] :is(th, td):nth-child(3) { width: 4.5em; }
   /* Each table's heading sits in its first header cell, level with Year and Price (the user), in
      the look the h4 above a table had: its colour, size, and weight, and its space above. */
-  #intro .card[data-info=homes] table { margin-top: 16px; }
-  #intro .card[data-info=homes] th { vertical-align: baseline; }
-  #intro .card th.group { color: #f5f5f7; font-size: 15px; font-weight: bold; }
-  #intro .card { position: relative; }
-  #intro .card .close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #8a8a94;
+  .card[data-info=homes] table { margin-top: 16px; }
+  .card[data-info=homes] th { vertical-align: baseline; }
+  .card th.group { color: #f5f5f7; font-size: 15px; font-weight: bold; }
+  .card { position: relative; }
+  .card .close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #8a8a94;
     font-size: 24px; line-height: 1; cursor: pointer; }
-  #intro .card .close:hover { color: #f5f5f7; }
+  .card .close:hover { color: #f5f5f7; }
   #intro .credits { position: absolute; bottom: 10px; left: 14px; color: #55555c; font-size: 10px; pointer-events: none; }
   #regs { gap: 8px; }
   #operand-field[hidden] { display: none; }
@@ -248,12 +253,68 @@
      licence (CC BY-NC-SA) asks for its authors to be named where it's used. */
   footer > .credit { grid-column: 1 / -1; color: #77777f; }
   .credit a { color: inherit; }
+  .card a { color: inherit; text-underline-offset: 2px; }
+  /* The credits card sits over the page (the intro's cards sit inside the intro). */
+  #credits { position: fixed; z-index: 26; }
+  /* The credits dot: shown only on a phone, where it stands in for the credit line. */
+  #credits-open { display: none; width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%;
+    font: italic 600 13px/1 Georgia, serif; }
+
+  /* --- Phones -----------------------------------------------------------------------------
+     The desktop's layout (the die, the panel beside it, the bar under both) leaves a phone's
+     die a sliver: the bar takes its natural height, most of a phone's screen. So on a phone the
+     bar keeps only what's used while playing (the timeline, the controls, the registers), the
+     panel's column takes the RAM list too (src/main.js moves it, as CSS can't), and the credit
+     line becomes a dot. These two queries are also PHONE in src/main.js: keep them the same.
+     100dvh, not 100%: the height actually showing, between Safari's bars. */
+  @media (orientation: portrait) and (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+    body { height: 100dvh; }
+    #panel { width: auto; }
+    footer { grid-template-columns: minmax(0, 1fr); }
+    footer > .row { padding-right: 0; }
+    footer > .credit { display: none; }
+    #credits-open { display: inline-flex; align-items: center; justify-content: center; }
+    #counter { min-width: 0; }
+    /* The controls' row: its "Instruction" label goes, the select's own text says it. */
+    footer > .row:not(.timeline) > .dim:first-child { display: none; }
+    /* In the panel, the RAM list runs under the text, as long as it is. */
+    #panel #ram-box { border-left: none; padding-left: 0; margin-top: 14px; padding-top: 10px; border-top: 1px solid #26262b; }
+    #panel #ram-list { max-height: none; }
+    /* The magnification box (the readout, Layers, the ⓘ) leaves the die's corner, where on a
+       phone it covered a good part of the chip (the user), for a strip of its own under the die;
+       the die's cell ends above it, so fitting shows the whole chip. Layers opens upward, over
+       the die, rather than over the controls. */
+    #mag { grid-column: 1; align-self: stretch; justify-self: stretch; width: auto; margin: 0; z-index: 5;
+      flex-direction: row; align-items: center; justify-content: space-between; padding: 3px 12px;
+      border-radius: 0; background: none; border-top: 1px solid #26262b; }
+    #layer-menu { top: auto; bottom: 100%; left: auto; right: 8px; margin: 0 0 4px; }
+  }
+  /* Upright: the die above, its strip, the bar, then the panel; the die and the panel share what
+     the strip and the bar leave, equally. */
+  @media (orientation: portrait) and (max-width: 700px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); }
+    #mag { grid-row: 2; }
+    footer { grid-row: 3; grid-column: 1; }
+    #panel { grid-row: 4; grid-column: 1; border-left: none; border-top: 1px solid #26262b; }
+    /* The intro's three machines, one above another, bigger. */
+    #intro .bg.trio { flex-direction: column; gap: 3vh; }
+    #intro .bg.trio img { width: 66vw; }
+  }
+  /* Sideways: on the left the die, its strip under it; on the right the bar, then the panel. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr) auto; }
+    #die { grid-row: 1 / 3; }
+    #mag { grid-row: 3; }
+    footer { grid-row: 1; grid-column: 2; border-top: none; border-left: 1px solid #26262b; }
+    #panel { grid-row: 2 / 4; grid-column: 2; border-top: 1px solid #26262b; }
+  }
 </style>
 </head>
 <body>
 <canvas id="die"></canvas>
 <div id="mag"><span id="mag-label" title="Roughly how much bigger than the real chip it's drawn: the die is about 4.3 by 4.6 mm. Screens differ, so it's an estimate."></span>
-  <div class="line"><button id="layers" title="Show or hide the layers of the die, and the labelled areas over it.">Layers</button></div>
+  <div class="line"><button id="layers" title="Show or hide the layers of the die, and the labelled areas over it.">Layers</button>
+    <button id="credits-open" class="info" title="Credits: who made the chip data, the simulator, the photos, and this page." aria-label="Credits">i</button></div>
   <div id="layer-menu" hidden></div></div>
 <div id="start"><div class="reveal"></div><div class="cutout"><span>live6502</span></div><div class="edge"><span>live6502</span></div>
   <!-- The name's edge (index.html, #start .edge): the letters' shape grown by a pixel, minus
@@ -391,13 +452,15 @@
         browser. This page runs that same simulator, on that same tracing. Nothing here is drawn to look
         like a 6502: every wire that lights up is a wire on the real chip, switching when it really would.</p>
       <h4>Credits</h4>
-      <ul>
+      <!-- Also the credits card on a phone (src/main.js copies it there): one list to keep. Each
+           CC licence links to itself, which the licences ask for (CC BY-NC-SA 3.0, section 4a). -->
+      <ul id="credit-list">
         <li><b>The chip's layout and wiring</b>: Greg James, Brian Silverman and Barry Silverman,
-          visual6502.org (CC BY-NC-SA 3.0).</li>
+          <a href="http://www.visual6502.org">visual6502.org</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>).</li>
         <li><b>The simulator</b>: Brian Silverman and Barry Silverman, with Ed Spittles, Achim Breidenbach
           and Segher Boessenkool (MIT).</li>
-        <li><b>The die and package photos</b>: John McMaster (CC BY 4.0).</li>
-        <li><b>The machines</b>: Evan-Amos (public domain) and Marcin Wichary (CC BY 2.0).</li>
+        <li><b>The die and package photos</b>: John McMaster (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>
+        <li><b>The machines</b>: Evan-Amos (public domain) and Marcin Wichary (<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>).</li>
         <li><b>This page</b>: animated visuals, descriptions, and soundscape by Jonathan Field with Claude Code.</li>
       </ul>
     </div>
@@ -432,6 +495,10 @@
   <button class="skip">skip intro</button>
   <div class="credits">Photos: Evan-Amos (public domain); Marcin Wichary (CC BY 2.0); John McMaster (CC BY 4.0).</div>
 </div>
+<!-- The credits card: on a phone, the bar's credit line becomes the ⓘ beside Layers, which opens
+     this (index.html, the phone layouts). Its list is the intro's (#credit-list), copied in. -->
+<div class="info-cards" id="credits" hidden><div class="card open"><button class="close" aria-label="Close">×</button>
+  <h3>Credits</h3></div></div>
 <aside id="panel"><nav id="trail"><button id="back">←</button><button id="next">→</button></nav><section id="part" hidden></section><section id="ins-info"></section></aside>
 <footer>
   <!-- The timeline: just under the die, its slider and its cycle together, beside the RAM list. -->
@@ -457,7 +524,7 @@
   <div class="row" id="regs"></div>
   <div class="credit">
     Chip data and simulator: Greg James, Brian Silverman, Barry Silverman,
-    <a href="http://www.visual6502.org">www.visual6502.org</a> (layout CC BY-NC-SA 3.0)<br>
+    <a href="http://www.visual6502.org">www.visual6502.org</a> (layout <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>)<br>
     Animated visuals, descriptions, and soundscape by Jonathan Field with Claude Code
   </div>
   <div id="ram-box">

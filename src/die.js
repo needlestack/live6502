@@ -31,6 +31,11 @@ const PICK_RANK = { [LAYER.metal]: 0, [LAYER.poly]: 1 };   // everything else: d
 const MIN_ZOOM = 1;
 // The deepest zoom, until the page sets maxZoom from a magnification (src/main.js: 500×).
 const MAX_ZOOM = 200;
+// Screen pixels kept clear round the fitted view, on every side. The area map's titles stay at
+// least 11 px tall however far out the view is (src/areas.js drawAreas), and PACKAGE sits above
+// the package: a margin in chip units alone, wide enough at a desktop's scale, left it half cut
+// off on a phone, where a pixel is far more of the chip (found 2026-12-14). Room for a title.
+const FIT_PAD = 16;
 // Cull the backdrop to the polygons in view once the window shows less than this fraction of
 // the die's area: below it, building a path of the visible polygons is cheaper than filling all.
 const CULL_BELOW = 0.25;
@@ -89,10 +94,11 @@ export class Die {
 
   // --- view ---------------------------------------------------------------------------------
 
-  // Pixels per layout unit at zoom 1: the whole die fits in the window with a small margin.
+  // Pixels per layout unit at zoom 1: the whole die fits in the window with a small margin, and
+  // FIT_PAD pixels more for the titles.
   baseScale() {
     const [x0, y0, x1, y1] = this.contentExtent ?? this.extent;
-    return 0.95 * Math.min(this.width / (x1 - x0), this.height / (y1 - y0));
+    return 0.95 * Math.min((this.width - 2 * FIT_PAD) / (x1 - x0), (this.height - 2 * FIT_PAD) / (y1 - y0));
   }
   scale() { return this.baseScale() * this.view.zoom; }
 

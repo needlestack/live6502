@@ -262,6 +262,11 @@ const PAD_EVERY = 250;   // ms
 function setSound(on) {
   if (!on && sound) { clearInterval(sound.timer); sound.ctx.close(); sound = null; }
   if (on && !sound) {
+    // iOS Safari plays Web Audio as "ambient" sound, which the phone's silent switch mutes
+    // (found 2026-12-14: no sound at all on an iPhone). "playback" says the sound is the point,
+    // as music is, so it plays through silent mode. Safari's Audio Session API (iOS 17); other
+    // browsers don't have it and play as before. Set before the context is made.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     const ctx = new AudioContext(), music = new Sound(ctx);
     music.chimes.setKey(keyOf(ins));
     const update = () => music.update(ctx.currentTime + 0.05, Math.min(hz, 100), playing);
@@ -1218,12 +1223,38 @@ function toggleMaterial(m, shown) {
 // A press that moves less than this many pixels is a click, not a drag.
 const CLICK_SLOP = 4;
 let drag = null;
+// Two fingers pinch: the fingers down now (pointerId -> where), and, while two are down, their
+// distance apart and the point between them at the last move. The picture follows the point
+// between the fingers (a pan) and grows with their distance (a zoom about that point), so the
+// chip stays under both fingers, as a phone's photos do. Pinching out to the limit is the fitted
+// view (Die.zoomAt), so there's no need of a fit button.
+const fingers = new Map();
+let pinch = null;
+function pinchNow() {
+  const [a, b] = [...fingers.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
 
 die.canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY, moved: false };
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   die.canvas.setPointerCapture(e.pointerId);
+  if (fingers.size === 2) {
+    pinch = pinchNow();
+    if (drag) drag.moved = true;   // so lifting the fingers isn't taken for a tap
+    return;
+  }
+  drag = { x: e.clientX, y: e.clientY, moved: false };
 });
 die.canvas.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size >= 2) {
+    const now = pinchNow(), r = die.canvas.getBoundingClientRect();
+    die.panBy(now.x - pinch.x, now.y - pinch.y);
+    if (pinch.d > 0) die.zoomAt(now.x - r.left, now.y - r.top, now.d / pinch.d);
+    pinch = now;
+    return;
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
@@ -1231,7 +1262,20 @@ die.canvas.addEventListener('pointermove', (e) => {
   die.panBy(dx, dy);
   drag.x = e.clientX; drag.y = e.clientY;
 });
+// A finger lifted from a pinch leaves the other one dragging, from where it is now.
+function fingerUp(e) {
+  fingers.delete(e.pointerId);
+  if (fingers.size >= 2) { pinch = pinchNow(); return; }
+  pinch = null;
+  if (fingers.size === 1) {
+    const [f] = fingers.values();
+    if (drag) Object.assign(drag, f);
+  }
+}
+die.canvas.addEventListener('pointercancel', (e) => { fingerUp(e); if (!fingers.size) drag = null; });
 die.canvas.addEventListener('pointerup', (e) => {
+  fingerUp(e);
+  if (fingers.size) return;   // a pinch still has a finger down
   if (drag && !drag.moved) {
     const r = die.canvas.getBoundingClientRect();
     const at = die.toChip(e.clientX - r.left, e.clientY - r.top);
@@ -1289,6 +1333,26 @@ window.addEventListener('keydown', (e) => {
     seek(cascade.halfSteps[Math.max(0, Math.min(cascade.halfSteps.length - 1, k))].tStart);
   }
 });
+
+// --- phones -----------------------------------------------------------------------------------
+
+// On a phone the RAM list goes in the panel's column, under the text, and back to the bar when
+// the window widens (a phone turned, a window resized). CSS can't move an element to another
+// parent. The query is the phone layouts' in index.html: keep the two the same.
+const PHONE = matchMedia('(orientation: portrait) and (max-width: 700px), (orientation: landscape) and (max-height: 500px)');
+function placeRam() { (PHONE.matches ? $('panel') : document.querySelector('footer')).append($('ram-box')); }
+PHONE.addEventListener('change', placeRam);
+placeRam();
+
+// The credits dot (shown on a phone, in place of the bar's credit line): it opens a card with
+// the intro's list of credits. A tap outside the card, the ×, or Esc closes it.
+$('credits').firstElementChild.append($('credit-list').cloneNode(true));
+$('credits').querySelector('ul').removeAttribute('id');
+$('credits-open').addEventListener('click', () => { $('credits').hidden = false; });
+$('credits').addEventListener('click', (e) => {
+  if (e.target === $('credits') || e.target.closest('.close')) $('credits').hidden = true;
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('credits').hidden = true; });
 
 // The die measures itself when its box changes (a ResizeObserver in Die), window resizes included.
 window.addEventListener('hashchange', readHash);
