@@ -1172,6 +1172,11 @@ $('scrub').addEventListener('input', () => { setPlaying(false); seek(+$('scrub')
 // With the slider focused, the arrows creep through time by its step (the window's arrows
 // jump edge to edge instead), honouring skip idle: done here rather than by the browser so an
 // idle stretch can be stepped over.
+// macOS Safari doesn't focus a range input (or a button) on a click, as Chrome does, so without
+// this the slider never had the keys there and the arrows always jumped edge to edge. On
+// pointerup, not pointerdown: Safari's own mousedown handling comes after pointerdown and moves
+// focus off an element it doesn't count as focusable, undoing a focus() made there.
+$('scrub').addEventListener('pointerup', () => $('scrub').focus());
 $('scrub').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
