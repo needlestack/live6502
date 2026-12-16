@@ -2,10 +2,27 @@
 
 *Design document, started 2026-12-04. The next session starts here.*
 
-## Status, and where to pick up (end of session 1, 2026-12-04)
+## Status (2026-12-16)
 
-**Running it:** `python3 tools/serve.py` (http.server that makes the browser revalidate: plain http.server let Chrome mix cached and new modules), then
-http://127.0.0.1:8650/. Nothing is committed yet: the whole tree is untracked.
+**Live** at https://needlestack.github.io/live6502/ (GitHub Pages, served from `main`), from
+https://github.com/needlestack/live6502. All 151 documented instructions, changeable inputs,
+the intro, the info panel, the wind chimes, and phone layouts are built. `git log` and
+`docs/REWRITES.md` are the record from here on; the log below is the build as it happened,
+session by session, and its "next" lists are history, not a plan.
+
+**Running it:** `python3 tools/serve.py` (http.server that makes the browser revalidate: plain
+http.server let Chrome mix cached and new modules), then http://127.0.0.1:8650/.
+
+**Next:**
+- The pattern-built texts in `src/glossary.js` `describeName` (control lines, register bits,
+  buses, PLA rows, timing steps, pins), in the voice of `docs/REWRITES.md`.
+- Ideas offered but not built: clickable register bits (as the flag letters are), an opening
+  sentence of its own for each flag, and a recording mode that hides the controls for video.
+- Feedback from people trying it.
+
+## Build log (2026-12-04 onward)
+
+### Session 1 (2026-12-04)
 
 **Done and seen by the user** ("this is incredible to watch"): milestones 1–4 and much of 5.
 - The simulator (`src/sim.js`, our port of chipsim, checked by `tools/simcheck.mjs`) runs live
@@ -295,9 +312,10 @@ geometry.
   commit they came from.
 - Credit "Greg James, Brian Silverman, Barry Silverman — www.visual6502.org" on the page itself.
 - Anything published that includes the chip data is non-commercial and under the same license.
-  It is a personal tool, so this is fine; it would matter only if it were ever sold or bundled
+  The site is free, so this is fine; it would matter only if it were ever sold or bundled
   with something that is.
-- Our own code can be MIT.
+- Our own code is MIT (`LICENSE`, which also names the vendored data's and the photos'
+  licenses).
 
 ## Architecture
 

@@ -1,6 +1,6 @@
 My draft:
 
-In 1976 apowerful  small team of engineers designed a computer chip taht
+In 1976 a small team of engineers designed a computer chip that
 changed the world.
 
 This computer chip, the MOS 6502 almost single handedly inspired the computer
