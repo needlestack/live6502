@@ -1,6 +1,6 @@
 # live6502
 
-Watch 6502 instruction cascade through the real die, one at a time, in slow motion: pick an instruction, and
+Watch 6502 instructions cascade through the real die, one at a time, in slow motion: pick an instruction, and
 the wires it changes light up in flowing electricity, half a clock at a time.
 
 **Try it: [needlestack.github.io/live6502](https://needlestack.github.io/live6502/)**
